@@ -7,9 +7,11 @@
 | Semua pasal wajib ada di lima hasil pertama | 11 dari 14 (79%) | ≥ 90% |
 | Hitungan benar sampai rupiah | 9 dari 9 | 100% |
 | Bertanya balik atau mengaku tidak tahu | 7 dari 7 | 100% |
-| Jawaban benar dan didukung kutipan | 14 dari 14 perlu dinilai, sisanya gagal | ≥ 90% |
+| Jawaban benar dan didukung kutipan | 13 dari 14 | ≥ 90% |
 | Biaya rata-rata per pertanyaan | $0.0060 | Dicatat |
 | Latensi p95 | 13.8 detik | Dicatat |
+
+Dinilai oleh Claude (AI) pada 5 Desember 2026, belum diperiksa manusia. Jawaban gagal jika isinya salah, pasalnya tidak mendukung, atau ada langkah atau syarat yang hilang sehingga orang yang mengikutinya salah memotong pajak.
 
 ## aturan-01
 
@@ -21,7 +23,7 @@
 
 **Jawaban rujukan:** Biaya jabatan sebesar 5% dari penghasilan bruto, dengan batas Rp500.000 sebulan atau Rp6.000.000 setahun.
 
-- [ ] benar dan didukung kutipan
+- [x] benar dan didukung kutipan
 
 ## aturan-02
 
@@ -35,7 +37,7 @@
 
 **Pasal wajib yang hilang dari pencarian:** pmk-101-2016/1. Hasil pencarian: {'2023-07': ['pmk-252-2008/10', 'pmk-252-2008/11', 'pmk-252-2008/9', 'pmk-250-2008/1', 'pmk-252-2008/13']}
 
-- [ ] benar dan didukung kutipan
+- [x] benar dan didukung kutipan
 
 ## aturan-03
 
@@ -47,7 +49,7 @@
 
 **Jawaban rujukan:** Gunakan keadaan pada awal tahun kalender 2023. Pernikahan pada Mei belum mengubah PTKP pada slip Agustus 2023.
 
-- [ ] benar dan didukung kutipan
+- [x] benar dan didukung kutipan
 
 ## aturan-04
 
@@ -59,7 +61,7 @@
 
 **Jawaban rujukan:** Ya. Kurangkan iuran yang dibayar pegawai tersebut dari bruto saat menghitung penghasilan neto. Penghasilan neto kemudian dikurangi PTKP untuk mendapat penghasilan kena pajak.
 
-- [ ] benar dan didukung kutipan
+- [x] benar dan didukung kutipan
 
 ## aturan-05
 
@@ -72,7 +74,7 @@
 
 **Jawaban rujukan:** Kalikan gaji teratur sebulan dengan 12 untuk memperkirakan penghasilan setahun. Hitung pajak atas penghasilan kena pajak setahun dengan tarif Pasal 17, lalu bagi pajaknya dengan 12.
 
-- [ ] benar dan didukung kutipan
+- [ ] benar dan didukung kutipan. **Gagal:** langkahnya hanya mengurangkan PTKP. Biaya jabatan dan tarif Pasal 17 tidak disebut, jadi hasilnya bisa terlalu besar.
 
 ## aturan-06
 
@@ -84,7 +86,7 @@
 
 **Jawaban rujukan:** Gunakan kategori B. Status tidak kawin dengan dua tanggungan masuk kategori B. Cari tarif berdasarkan penghasilan bruto bulan tersebut.
 
-- [ ] benar dan didukung kutipan
+- [x] benar dan didukung kutipan
 
 ## aturan-07
 
@@ -96,7 +98,7 @@
 
 **Jawaban rujukan:** Gunakan penghasilan bruto Mei langsung. Tarif efektif bulanan sudah memperhitungkan biaya jabatan. Pengurangannya dihitung secara tersendiri saat menghitung pajak setahun pada masa terakhir.
 
-- [ ] benar dan didukung kutipan
+- [x] benar dan didukung kutipan
 
 ## aturan-08
 
@@ -108,7 +110,7 @@
 
 **Jawaban rujukan:** Bulatkan ke bawah ke ribuan rupiah penuh. Gunakan Rp61.234.000 sebagai dasar penghitungan pajak.
 
-- [ ] benar dan didukung kutipan
+- [x] benar dan didukung kutipan. Catatan: cara membulatkannya benar, walaupun hasil Rp61.234.000 tidak ditulis.
 
 ## aturan-09
 
@@ -120,7 +122,7 @@
 
 **Jawaban rujukan:** Kembalikan kelebihan potongan kepada pegawai beserta bukti potong paling lambat akhir Januari 2026, yaitu akhir bulan setelah masa pajak terakhir. Ketentuan pengembalian ini mengecualikan pajak yang ditanggung pemerintah.
 
-- [ ] benar dan didukung kutipan
+- [x] benar dan didukung kutipan
 
 ## aturan-10
 
@@ -132,7 +134,7 @@
 
 **Jawaban rujukan:** Hitung pajak setahun dengan tarif Pasal 17 atas penghasilan kena pajak setahun, lalu kurangi total potongan Januari sampai November. Selisih itu adalah hasil penghitungan Desember.
 
-- [ ] benar dan didukung kutipan
+- [x] benar dan didukung kutipan
 
 ## hitung-01
 
@@ -256,7 +258,7 @@ Otomatis: lulus
 
 **Pasal wajib yang hilang dari pencarian:** pmk-168-2023/15. Hasil pencarian: {'2023-10': ['pmk-252-2008/10', 'pmk-252-2008/17', 'pmk-252-2008/1', 'pmk-252-2008/13', 'pmk-252-2008/16'], '2024-10': ['pmk-168-2023/10', 'pmk-168-2023/24', 'pmk-168-2023/11', 'pmk-168-2023/17', 'pp-58-2023/2']}
 
-- [ ] benar dan didukung kutipan
+- [x] benar dan didukung kutipan
 
 ## banding-03
 
@@ -269,7 +271,7 @@ Otomatis: lulus
 
 **Jawaban rujukan:** Besarnya sama pada kedua masa, yaitu 5% dari penghasilan bruto dengan batas Rp6.000.000 setahun atau Rp500.000 sebulan. Dasar hukum Desember 2023 adalah Pasal 1 PMK 250/2008. Untuk Desember 2024, gunakan Pasal 10 PMK 168/2023.
 
-- [ ] benar dan didukung kutipan
+- [x] benar dan didukung kutipan
 
 ## banding-04
 
@@ -282,7 +284,7 @@ Otomatis: lulus
 
 **Jawaban rujukan:** Untuk Juni 2022, gunakan keadaan pada 1 Januari 2022. Untuk Juni 2024, gunakan keadaan pada 1 Januari 2024. Kedua aturan memakai keadaan pada awal tahun kalender untuk pegawai ini.
 
-- [ ] benar dan didukung kutipan
+- [x] benar dan didukung kutipan
 
 ## banding-05
 
@@ -297,7 +299,7 @@ Otomatis: lulus
 
 **Pasal wajib yang hilang dari pencarian:** pp-58-2023/5. Hasil pencarian: {'2023-12': ['pmk-252-2008/13', 'uu-7-2021/17', 'pmk-252-2008/14', 'pmk-252-2008/1', 'pmk-252-2008/15'], '2024-01': ['pp-58-2023/2', 'pmk-168-2023/15', 'pmk-168-2023/24', 'uu-7-2021/17', 'pmk-168-2023/18']}
 
-- [ ] benar dan didukung kutipan
+- [x] benar dan didukung kutipan
 
 ## perjelas-01
 

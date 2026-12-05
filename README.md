@@ -54,13 +54,13 @@ The targets were set before the search code was written.
 | --- | --- | --- |
 | Deductions correct to the rupiah | 9 of 9 | 100% |
 | Asks for missing details, or says it cannot answer | 7 of 7 | 100% |
-| Rule answers correct and supported | 14 of 14 | ≥ 90% |
-| Rule answers on 10 new questions, before the zakat fix | 8 of 10 | ≥ 90% |
+| Rule answers correct and supported | 13 of 14 | ≥ 90% |
+| Rule answers on 10 new questions | 7 of 10 | ≥ 90% |
 | All required articles in the top five results | 11 of 14 | ≥ 90% |
 | Average cost per question | $0.006 | Recorded |
 | 95th percentile response time | 13.8 seconds | Recorded |
 
-The first 14 rule questions were also used to tune the assistant, so the 10 new questions are the better estimate. Claude, an AI model, graded the rule answers against written reference answers. A human review is still pending.
+The first 14 rule questions were also used to tune the assistant, so the 10 new questions are the better estimate. Claude, an AI model that also helped build this project, graded the rule answers against written reference answers and the cited articles. No person has reviewed the grades. An answer fails if a missing step or condition could lead to a wrong deduction.
 
 [Questions and reference answers](evals/questions.yaml) · [New questions](evals/new_questions.yaml) · [Full report](evals/runs/akhir-tahap-2.md)
 
@@ -68,6 +68,7 @@ The first 14 rule questions were also used to tune the assistant, so the 10 new 
 
 - It covers permanent employees with the same salary all year, from January 2022. It does not cover bonuses, holiday allowance (THR), civil servants, or tax filing.
 - Search misses a required article for 3 of the 14 rule questions. Two of those answers rely on articles that Python adds.
+- Answers can leave out a step or condition. This caused 3 of the 4 wrong rule answers.
 - It sometimes asks for a month that is already in the question.
 - The model occasionally inserts a word from another language.
 - The demo's daily question limit restarts from zero when the app restarts.
