@@ -9,7 +9,7 @@ from typing import Literal, Protocol
 
 from pydantic import BaseModel, Field
 
-from .calculator import monthly_tax
+from .calculator import Step, monthly_tax
 from .clauses import Clause, valid_clauses
 from .tables import ptkp
 
@@ -48,6 +48,7 @@ class Draft(BaseModel):
 
 class Part(Statement):
     amount: int | None = None
+    steps: list[Step] = Field(default_factory=list)
 
 
 class Answer(BaseModel):
@@ -55,6 +56,8 @@ class Answer(BaseModel):
     message: str = ""
     parts: list[Part] = Field(default_factory=list)
     unanswered: list[str] = Field(default_factory=list)
+    cases: list[Case] = Field(default_factory=list, description="Data read from the question, to show it back.")
+    missing: list[str] = Field(default_factory=list, description="Case fields the question still has to give.")
 
 
 Search = Callable[[str, date | None], list[Clause]]
@@ -65,13 +68,23 @@ class Model(Protocol):
     def write(self, question: str, hits: dict[str, list[Clause]], facts: list[str]) -> Draft: ...
 
 
-def _missing(query: Query) -> list[str]:
+def _needs(case: Case, field: str) -> bool:
+    """Pension matters only where the annual method applies: before 2024 and every December."""
+    if field != "pension" or case.year is None or case.month is None:
+        return True
+    return not _taxes_gross_pay(date(case.year, case.month, 1))
+
+
+def _missing(query: Query) -> list[tuple[str, str]]:
     if not query.cases:
-        return ["bulan dan tahun"]
+        return [("period", "bulan dan tahun")]
     fields = [("month", "bulan"), ("year", "tahun")]
     if query.needs_amount:
         fields.extend([("gross", "gaji bruto"), ("pension", "iuran pensiun"), ("status", "status PTKP")])
-    return [label for field, label in fields if any(getattr(c, field) is None for c in query.cases)]
+    return [
+        (field, label) for field, label in fields
+        if any(getattr(c, field) is None and _needs(c, field) for c in query.cases)
+    ]
 
 
 def _rupiah(amount: int) -> str:
@@ -85,10 +98,12 @@ def _withholding(case: Case, period: date, label: str) -> Part:
         allowed = expected.values() if case.withheld_basis is None else (expected[case.withheld_basis],)
         if case.withheld not in allowed:
             raise ValueError("Potongan Januari–November berbeda dari hasil kalkulator. Potongan Desember belum dapat ditentukan.")
-    tax = monthly_tax(case.gross, case.pension, case.status, period)
+    # Months on the effective rate ignore pension, so the question may leave it out.
+    pension = 0 if case.pension is None else case.pension
+    tax = monthly_tax(case.gross, pension, case.status, period)
     action = "Kembalikan" if tax.amount < 0 else "Potong"
     return Part(period=label, text=f"{action} {_rupiah(abs(tax.amount))}.",
-                clauses=list(tax.clauses), amount=tax.amount)
+                clauses=list(tax.clauses), amount=tax.amount, steps=list(tax.steps))
 
 
 # Recognize official notation (Rp.500.000,00), payroll shorthand (10 juta, 10jt),
@@ -212,6 +227,13 @@ def _explain(
 
 def answer(question: str, model: Model, search: Search, today: date) -> Answer:
     query = model.parse(question, today)
+    result = _answer(question, query, model, search, today)
+    if query.in_scope:
+        result.cases = query.cases
+    return result
+
+
+def _answer(question: str, query: Query, model: Model, search: Search, today: date) -> Answer:
     if not query.in_scope:
         return Answer(status="not_found", message="Pertanyaan ini di luar cakupan PPh 21 pegawai tetap.")
     periods = {}
@@ -228,7 +250,9 @@ def answer(question: str, model: Model, search: Search, today: date) -> Answer:
             return Answer(status="clarify", message="Satu pertanyaan hanya bisa memuat satu data pegawai per bulan. Tanyakan satu per satu.")
         periods[period] = case
     if missing := _missing(query):
-        return Answer(status="clarify", message=f"Mohon lengkapi {', '.join(missing)} untuk masa pajak yang ditanyakan.")
+        labels = ", ".join(label for _, label in missing)
+        return Answer(status="clarify", message=f"Mohon lengkapi {labels} untuk masa pajak yang ditanyakan.",
+                      missing=[field for field, _ in missing])
 
     parts = []
     facts = {}
