@@ -1,0 +1,89 @@
+# Soal ini ditulis setelah aplikasi disetel dengan questions.yaml.
+# Jangan menyetel aplikasi dengan soal ini. Setelah dipakai menyetel, buat soal baru lagi.
+
+- id: baru-01
+  kind: rule
+  question: Di slip Juli 2024, iuran pensiun yang dibayar pegawai lewat perusahaan dikurangkan dulu dari gaji sebelum dikali tarif efektif bulanan, atau tidak?
+  periods: ['2024-07']
+  clauses:
+    '2024-07': [pmk-168-2023/15, pp-58-2023/2]
+  answer: Tidak. Kalikan tarif efektif bulanan langsung dengan penghasilan bruto Juli. Iuran baru dikurangkan saat menghitung pajak setahun pada masa pajak terakhir.
+
+- id: baru-02
+  kind: rule
+  question: Seorang pegawai membayar zakat lewat perusahaan ke lembaga amil zakat resmi. Apakah potongan PPh 21 di slip Maret 2025 jadi lebih kecil karena zakat itu?
+  periods: ['2025-03']
+  clauses:
+    '2025-03': [pmk-168-2023/10, pmk-168-2023/15]
+  answer: Tidak untuk Maret 2025, karena potongannya adalah tarif efektif bulanan dikali penghasilan bruto. Zakat tersebut dikurangkan saat menghitung pajak setahun pada masa pajak terakhir.
+
+- id: baru-03
+  kind: rule
+  question: Karyawati kami sudah menikah dan punya dua anak. Suaminya bekerja. Untuk gaji September 2024, PTKP apa saja yang diperhitungkan untuk dia?
+  periods: ['2024-09']
+  clauses:
+    '2024-09': [pmk-168-2023/9]
+  answer: Hanya PTKP untuk dirinya sendiri, yaitu Rp54.000.000 setahun. Tambahan status kawin dan tanggungan tidak dihitung karena suaminya berpenghasilan.
+
+- id: baru-04
+  kind: rule
+  question: Anak pegawai kami lahir April 2023. Kapan paling lambat dia menyerahkan surat pernyataan tanggungan yang baru ke perusahaan?
+  periods: ['2023-04']
+  clauses:
+    '2023-04': [pmk-252-2008/22]
+  answer: Paling lambat sebelum tahun kalender berikutnya mulai, yaitu sebelum 1 Januari 2024.
+
+- id: baru-05
+  kind: rule
+  question: Gaji Agustus 2024 sudah menjadi hak pegawai pada 31 Agustus, tetapi baru ditransfer 5 September. Paling lambat kapan PPh 21-nya harus dipotong?
+  periods: ['2024-08']
+  clauses:
+    '2024-08': [pmk-168-2023/19]
+  answer: Paling lambat akhir Agustus 2024. Pajak terutang saat gaji dibayar atau menjadi terutang, mana yang lebih dulu, dan dipotong paling lambat akhir bulan itu.
+
+- id: baru-06
+  kind: rule
+  question: Untuk slip Mei 2022, berapa persen tarif pajak atas bagian penghasilan kena pajak setahun yang di atas Rp60 juta sampai Rp250 juta?
+  periods: ['2022-05']
+  clauses:
+    '2022-05': [uu-7-2021/17]
+  answer: Tarifnya 15% untuk bagian penghasilan kena pajak di atas Rp60.000.000 sampai dengan Rp250.000.000.
+
+- id: baru-07
+  kind: rule
+  question: Pegawai tetap kami juga digaji perusahaan lain sepanjang 2024. Waktu tutup payroll Desember 2024, apakah batas biaya jabatannya harus dibagi dengan perusahaan itu?
+  periods: ['2024-12']
+  clauses:
+    '2024-12': [pmk-168-2023/10]
+  answer: Tidak. Biaya jabatan dihitung di masing-masing pemberi kerja, jadi perusahaan memakai batas Rp6.000.000 setahun secara penuh.
+
+- id: baru-08
+  kind: rule
+  question: Staf baru menghitung slip Februari 2024 dengan memperkirakan pajak setahun lalu membaginya 12. Apakah cara itu benar?
+  periods: ['2024-02']
+  clauses:
+    '2024-02': [pmk-168-2023/15]
+  answer: Tidak. Februari 2024 memakai tarif efektif bulanan dikali penghasilan bruto bulan itu. Cara setahun dibagi 12 berlaku sampai November 2023.
+
+- id: baru-09
+  kind: comparison
+  question: Saat menghitung pajak setahun di Desember 2023 dan Desember 2024, apakah zakat yang dibayar pegawai lewat perusahaan boleh mengurangi penghasilannya?
+  periods: ['2023-12', '2024-12']
+  clauses:
+    '2023-12': [pmk-252-2008/10]
+    '2024-12': [pmk-168-2023/10]
+  answer: >-
+    Pada Desember 2023 tidak, karena pengurang dalam pemotongan hanya biaya jabatan dan iuran
+    pensiun atau hari tua. Pada Desember 2024 boleh, jika zakat dibayar melalui pemberi kerja
+    kepada lembaga yang dibentuk atau disahkan pemerintah.
+
+- id: baru-10
+  kind: comparison
+  question: Apa beda cara menghitung potongan gaji tetap di slip Juli 2023 dan Juli 2024?
+  periods: ['2023-07', '2024-07']
+  clauses:
+    '2023-07': [pmk-252-2008/13]
+    '2024-07': [pmk-168-2023/15]
+  answer: >-
+    Pada Juli 2023, perkirakan penghasilan setahun, hitung pajaknya dengan tarif Pasal 17, lalu
+    bagi 12. Pada Juli 2024, kalikan tarif efektif bulanan dengan penghasilan bruto bulan itu.

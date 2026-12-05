@@ -1,0 +1,99 @@
+# PPh 21 Assistant
+
+Payroll staff in Indonesia can ask this assistant about PPh 21, the income tax withheld from salaries. It answers with the rules that applied in the month they ask about, and cites the articles. The app and its test questions are in Indonesian.
+
+**[Try the live demo](https://pph21.bravestone-7cf4f2a7.southeastasia.azurecontainerapps.io/)**. It accepts up to 10 questions per visitor and 30 in total each day.
+
+The rules changed on 1 January 2024, so the same salary can have a different deduction in November 2023 and January 2024. An assistant that mixes the two sets of rules gives wrong numbers.
+
+![The assistant answers one question with a deduction of Rp226,250 for November 2023 and Rp200,000 for January 2024, each with its own articles.](docs/screenshot.jpg)
+
+## How it works
+
+```mermaid
+flowchart LR
+    Q[Question] --> P[Model reads the months<br>and salary data]
+    P --> C{Complete and<br>in scope?}
+    C -->|No| A[Ask for what is missing,<br>or say it cannot answer]
+    C -->|Yes| T[Python calculates<br>the deduction]
+    C -->|Yes| S[Azure AI Search finds articles<br>in force that month]
+    T --> W[Model writes<br>the explanation]
+    S --> W
+    W --> V[Python removes sentences<br>without valid support]
+```
+
+- **The model never calculates.** Python computes every deduction from the official rate tables.
+- **Articles are filtered by date before the search.** Each article has a start date, and ends when its replacement starts.
+- **Every sentence needs a source.** Python removes a sentence if its article was not found, was not in force, or does not contain the amount it mentions.
+
+## Why the date filter matters
+
+The evaluation's rule questions need 18 searches. Without the filter, **every search returned at least one article that did not apply** to the month in question, and 38 of the 90 results were invalid.
+
+For example, for a payslip from November 2023, the unfiltered search returned Articles 8 and 10 of PMK 168/2023, a regulation that only applies from January 2024.
+
+## Case study: the zakat answer that would underpay tax
+
+After tuning, the assistant was tested on 10 new questions, three times each. One of them asked:
+
+> An employee pays zakat through the company. Is the PPh 21 deduction on the March 2025 payslip lower because of it?
+
+The assistant said yes every time, and cited a real article. The answer was wrong. Since 2024, the monthly deduction is a rate applied to gross pay. Zakat only counts in the last tax period of the year. A payroll team that followed the answer would have withheld too little.
+
+1. **First guess: search missed the right article.** Article 15 sets the monthly method and was not in the results. With it added, the answer was still wrong in all three runs.
+2. **Actual cause: the rule is spread over several articles.** Article 15 refers to Article 8 for the amount to tax, while Article 10 lists zakat as a deduction. The model combined them incorrectly.
+3. **Fix: Python decides which method applies.** It gives the model that fact, along with the articles behind it. The answer was then correct in all three runs.
+
+Compare the answers [before](evals/runs/soal-baru-1.md#baru-02) and [after](evals/runs/akhir-tahap-2-soal-baru.md#baru-02) (in Indonesian).
+
+## Evaluation
+
+The targets were set before the search code was written.
+
+| Measure | Result | Target |
+| --- | --- | --- |
+| Deductions correct to the rupiah | 9 of 9 | 100% |
+| Asks for missing details, or says it cannot answer | 7 of 7 | 100% |
+| Rule answers correct and supported | 14 of 14 | ≥ 90% |
+| Rule answers on 10 new questions, before the zakat fix | 8 of 10 | ≥ 90% |
+| All required articles in the top five results | 11 of 14 | ≥ 90% |
+| Average cost per question | $0.006 | Recorded |
+| 95th percentile response time | 13.8 seconds | Recorded |
+
+The first 14 rule questions were also used to tune the assistant, so the 10 new questions are the better estimate. Claude, an AI model, graded the rule answers against written reference answers. A human review is still pending.
+
+[Questions and reference answers](evals/questions.yaml) · [New questions](evals/new_questions.yaml) · [Full report](evals/runs/akhir-tahap-2.md)
+
+## Known limits
+
+- It covers permanent employees with the same salary all year, from January 2022. It does not cover bonuses, holiday allowance (THR), civil servants, or tax filing.
+- Search misses a required article for 3 of the 14 rule questions. Two of those answers rely on articles that Python adds.
+- It sometimes asks for a month that is already in the question.
+- The model occasionally inserts a word from another language.
+- The demo's daily question limit restarts from zero when the app restarts.
+
+## Run it yourself
+
+You need [uv](https://docs.astral.sh/uv/). The tests run without an Azure account:
+
+```bash
+uv run pytest
+```
+
+To ask questions, you need an Azure OpenAI resource with `gpt-5.4-mini` and `text-embedding-3-small`, and an Azure AI Search service. Sign in with `az login`, then put both endpoints in `.env`:
+
+```
+AZURE_OPENAI_ENDPOINT=https://YOUR-RESOURCE.openai.azure.com/openai/v1/
+AZURE_SEARCH_ENDPOINT=https://YOUR-SERVICE.search.windows.net
+```
+
+Build the search index once, then start the app at <http://localhost:8000>:
+
+```bash
+uv run --env-file .env python -m pph21.azure
+uv run --env-file .env uvicorn pph21.main:app
+```
+
+Set `APPLICATIONINSIGHTS_CONNECTION_STRING` to trace each request through the API, search, and model in Application Insights. The traces record token counts and article IDs, but not the questions.
+
+This is a portfolio project, not tax advice.

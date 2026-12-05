@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tanya aturan PPh 21</title>
+<link rel="icon" href="data:,">
+<style>
+  /* Payslips in Indonesia are often printed on carbonless paper with coloured copies.
+     Here the colour shows which rules an answer uses: pink before 2024, yellow since 2024. */
+  :root {
+    --ink: #23265e;
+    --ink-soft: #565a8c;
+    --line: #c9cce3;
+    --pink: #f9d5dc;
+    --yellow: #fbefa6;
+    --error: #a3211a;
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 2.5rem 1.25rem 4rem;
+    background: #fff;
+    color: var(--ink);
+    font: 1.0625rem/1.55 "Trebuchet MS", "Segoe UI", "Noto Sans", sans-serif;
+  }
+  main { max-width: 44rem; margin: 0 auto; }
+  h1 { margin: 0; font-size: 2.25rem; line-height: 1.15; letter-spacing: -0.02em; }
+  p { margin: 0.75rem 0 0; }
+  .note { color: var(--ink-soft); font-size: 0.9375rem; }
+
+  form { margin-top: 2rem; }
+  label { display: block; font-weight: 700; }
+  textarea {
+    display: block; width: 100%; min-height: 6.5rem; margin-top: 0.5rem; padding: 0.75rem;
+    border: 2px solid var(--ink); border-radius: 4px; background: #fff; color: inherit; font: inherit; resize: vertical;
+  }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  #send {
+    margin-top: 0.75rem; padding: 0.625rem 1.5rem; min-height: 2.75rem;
+    border: 0; border-radius: 4px; background: var(--ink); color: #fff; font-weight: 700;
+  }
+  #send:disabled { background: var(--ink-soft); cursor: progress; }
+  :focus-visible { outline: 3px solid #e08a00; outline-offset: 2px; }
+
+  .examples { margin: 1.5rem 0 0; padding: 0; list-style: none; }
+  .examples button {
+    width: 100%; padding: 0.625rem 0; border: 0; border-top: 1px solid var(--line);
+    background: none; text-align: left; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 0.2em;
+  }
+  .examples button:hover { text-decoration-color: currentColor; }
+
+  #result { margin-top: 2.5rem; }
+  #result > p { margin: 0 0 1rem; }
+  .error { color: var(--error); font-weight: 700; }
+  .slip {
+    position: relative; margin-top: 1rem; padding: 1.25rem 1.25rem 1.25rem 3.25rem;
+    background: var(--yellow); overflow-wrap: break-word;
+  }
+  .slip.old { background: var(--pink); }
+  /* Feed holes of continuous form paper. */
+  .slip::before {
+    content: ""; position: absolute; inset: 0 auto 0 0; width: 2rem;
+    border-right: 1px dashed rgb(35 38 94 / 35%);
+    background: radial-gradient(circle at center, #fff 0.3rem, transparent 0.34rem) center top / 2rem 1.75rem repeat-y;
+  }
+  .slip h2 { margin: 0; font-size: 1.25rem; line-height: 1.3; }
+  .slip .rules { margin: 0; font-size: 0.9375rem; }
+  .slip .amount { font-size: 2rem; line-height: 1.2; font-weight: 700; font-variant-numeric: tabular-nums; }
+  details { margin-top: 0.75rem; font-size: 0.9375rem; }
+  summary { cursor: pointer; padding: 0.25rem 0; }
+  details div { max-height: 18rem; overflow: auto; padding: 0.75rem; background: rgb(255 255 255 / 65%); white-space: pre-line; }
+  a { color: inherit; }
+  .unanswered { margin-top: 1.5rem; }
+  .unanswered ul { margin: 0.25rem 0 0; padding-left: 1.25rem; }
+  @media (max-width: 30rem) {
+    body { padding-top: 1.5rem; }
+    h1 { font-size: 1.75rem; }
+    .slip { padding-left: 2.75rem; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>Tanya aturan PPh 21</h1>
+  <p>Untuk gaji pegawai tetap sejak Januari 2022. Jawabannya memakai aturan yang berlaku di bulan yang kamu tanyakan.</p>
+
+  <form id="form">
+    <label for="question">Pertanyaan</label>
+    <textarea id="question" required maxlength="1000" aria-describedby="privacy"></textarea>
+    <p class="note" id="privacy">Sebutkan bulan dan tahunnya. Jangan masukkan nama atau data pribadi pegawai.</p>
+    <button id="send">Tanyakan</button>
+  </form>
+
+  <ul class="examples" aria-label="Contoh pertanyaan">
+    <li><button type="button">Gaji Rp10 juta sebulan, iuran pensiun Rp100 ribu, status K/0. Berapa PPh 21 untuk November 2023 dan Januari 2024?</button></li>
+    <li><button type="button">Apakah zakat yang dibayar lewat perusahaan memperkecil potongan di slip Maret 2025?</button></li>
+    <li><button type="button">Apa beda cara menghitung potongan gaji tetap di slip Juli 2023 dan Juli 2024?</button></li>
+  </ul>
+
+  <section id="result" aria-live="polite"></section>
+  <p class="note">Ini proyek portofolio, bukan nasihat pajak. Periksa pasal yang dikutip sebelum memakai jawabannya.</p>
+</main>
+
+<script>
+const form = document.getElementById("form");
+const question = document.getElementById("question");
+const send = document.getElementById("send");
+const result = document.getElementById("result");
+
+// Build every element with textContent: answers come from a model and must never run as HTML.
+function element(tag, text, className) {
+  const node = document.createElement(tag);
+  if (text) node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+
+const monthName = (period) =>
+  new Date(period + "-01T00:00:00").toLocaleDateString("id-ID", { month: "long", year: "numeric" });
+
+// "pmk-252-2008/13" becomes "PMK 252/2008 Pasal 13".
+function articleName(id) {
+  const [kind, number, year, article] = id.split(/[-/]/);
+  return `${kind.toUpperCase()} ${number}/${year} Pasal ${article}`;
+}
+
+function slip(period, parts, sources) {
+  const old = period < "2024-01";
+  const node = element("article", "", old ? "slip old" : "slip");
+  node.append(element("h2", monthName(period)));
+  node.append(element("p", old ? "Aturan sebelum 2024" : "Aturan sejak 2024", "rules"));
+  for (const part of parts) {
+    const text = part.text.replace(/\b20\d\d-\d\d\b/g, monthName);
+    node.append(element("p", text, part.amount === null ? "" : "amount"));
+  }
+  for (const id of new Set(parts.flatMap((part) => part.clauses))) {
+    const source = sources.find((item) => item.id === id);
+    const details = element("details");
+    const link = element("a", "Buka dokumen resmi" + (source.page ? ` (halaman ${source.page})` : ""));
+    link.href = source.url;
+    link.target = "_blank";
+    link.rel = "noreferrer";
+    details.append(element("summary", articleName(id)), element("div", source.text), link);
+    node.append(details);
+  }
+  return node;
+}
+
+function show(answer) {
+  const nodes = [];
+  if (answer.message) nodes.push(element("p", answer.message));
+  for (const period of [...new Set(answer.parts.map((part) => part.period))].sort()) {
+    nodes.push(slip(period, answer.parts.filter((part) => part.period === period), answer.sources));
+  }
+  if (answer.unanswered.length) {
+    const box = element("div", "", "unanswered");
+    const list = element("ul");
+    for (const text of new Set(answer.unanswered)) list.append(element("li", text));
+    box.append(element("strong", "Belum terjawab"), list);
+    nodes.push(box);
+  }
+  result.replaceChildren(...nodes);
+}
+
+form.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (send.disabled) return;
+  send.disabled = true;
+  result.replaceChildren(element("p", "Mencari aturan yang berlaku. Biasanya perlu 5 sampai 15 detik."));
+  result.scrollIntoView({ block: "nearest" });
+  try {
+    const response = await fetch("ask", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ question: question.value }),
+    });
+    const body = await response.json();
+    if (response.ok) show(body);
+    else result.replaceChildren(element("p", body.detail, "error"));
+  } catch {
+    result.replaceChildren(element("p", "Jawaban tidak dapat dimuat. Periksa koneksi internet, lalu coba lagi.", "error"));
+  } finally {
+    send.disabled = false;
+    result.scrollIntoView();
+  }
+});
+
+document.querySelectorAll(".examples button").forEach((button) =>
+  button.addEventListener("click", () => {
+    if (send.disabled) return;
+    question.value = button.textContent;
+    form.requestSubmit();
+  }),
+);
+</script>
+</body>
+</html>

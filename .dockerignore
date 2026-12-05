@@ -1,0 +1,6 @@
+# Send only what the image needs. This also keeps .env out of cloud builds.
+*
+!pyproject.toml
+!uv.lock
+!pph21
+**/__pycache__

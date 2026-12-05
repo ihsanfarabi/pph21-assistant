@@ -1,0 +1,36 @@
+# valid_from is the first tax period covered by the provision.
+pmk-250-2008:
+  title: Besarnya Biaya Jabatan atau Biaya Pensiun yang Dapat Dikurangkan dari Penghasilan Bruto Pegawai Tetap atau Pensiunan
+  url: https://jdih.kemenkeu.go.id/api/download/fulltext/2008/250~PMK.03~2008Per.htm
+  valid_from: 2009-01-01
+  replaces: []
+
+pmk-252-2008:
+  title: Petunjuk Pelaksanaan Pemotongan Pajak atas Penghasilan Sehubungan dengan Pekerjaan, Jasa, dan Kegiatan Orang Pribadi
+  url: https://jdih.kemenkeu.go.id/api/download/fulltext/2008/252~PMK.03~2008Per.htm
+  valid_from: 2009-01-01
+  replaces: []
+
+pmk-101-2016:
+  title: Penyesuaian Besarnya Penghasilan Tidak Kena Pajak
+  url: https://peraturan.bpk.go.id/Download/111866/PMK%20Nomor%20101%20Tahun%202016.pdf
+  valid_from: 2016-01-01
+  replaces: []
+
+uu-7-2021:
+  title: Harmonisasi Peraturan Perpajakan (Pasal 3 angka 7, perubahan Pasal 17 UU PPh)
+  url: https://peraturan.bpk.go.id/Download/178620/UU%20Nomor%207%20Tahun%202021.pdf
+  valid_from: 2022-01-01
+  replaces: []
+
+pp-58-2023:
+  title: Tarif Pemotongan Pajak Penghasilan Pasal 21 atas Penghasilan Sehubungan dengan Pekerjaan, Jasa, atau Kegiatan Wajib Pajak Orang Pribadi
+  url: https://peraturan.bpk.go.id/Download/332609/PP%20Nomor%2058%20Tahun%202023.pdf
+  valid_from: 2024-01-01
+  replaces: []
+
+pmk-168-2023:
+  title: Petunjuk Pelaksanaan Pemotongan Pajak atas Penghasilan Sehubungan dengan Pekerjaan, Jasa, atau Kegiatan Orang Pribadi
+  url: https://peraturan.bpk.go.id/Download/346093/2023pmkeuangan168.pdf
+  valid_from: 2024-01-01
+  replaces: [pmk-252-2008, pmk-250-2008]

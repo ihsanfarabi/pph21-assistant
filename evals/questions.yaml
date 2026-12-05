@@ -1,0 +1,270 @@
+# Kasus hitungan memakai pegawai tetap swasta ber-NPWP di satu perusahaan
+# sepanjang tahun. Gaji bruto tetap, tanpa penghasilan atau pengurang lain.
+# Iuran pensiun dibayar pegawai melalui perusahaan kepada dana pensiun yang disahkan.
+# Pasal untuk soal hitungan dikutip oleh kalkulator, jadi clauses-nya kosong.
+# amounts.amount adalah potongan dalam rupiah. Angka negatif berarti pengembalian.
+
+- id: aturan-01
+  kind: rule
+  question: Untuk slip gaji Maret 2022, berapa biaya jabatan yang boleh saya kurangkan dari gaji bruto pegawai tetap?
+  periods: ['2022-03']
+  clauses:
+    '2022-03': [pmk-250-2008/1]
+  answer: Biaya jabatan sebesar 5% dari penghasilan bruto, dengan batas Rp500.000 sebulan atau Rp6.000.000 setahun.
+
+- id: aturan-02
+  kind: rule
+  question: Pegawai kami berstatus K/2 pada awal 2023. Berapa PTKP setahun untuk penghitungan gajinya pada Juli 2023?
+  periods: ['2023-07']
+  clauses:
+    '2023-07': [pmk-101-2016/1]
+  answer: PTKP K/2 sebesar Rp67.500.000 setahun. Jumlahnya berasal dari Rp54.000.000 untuk pegawai, Rp4.500.000 untuk status kawin, dan Rp9.000.000 untuk dua tanggungan.
+
+- id: aturan-03
+  kind: rule
+  question: Pegawai tetap yang sudah lama tinggal di Indonesia menikah pada Mei 2023. Untuk gaji Agustus 2023, apakah status kawinnya langsung mengubah PTKP?
+  periods: ['2023-08']
+  clauses:
+    '2023-08': [pmk-252-2008/10]
+  answer: Gunakan keadaan pada awal tahun kalender 2023. Pernikahan pada Mei belum mengubah PTKP pada slip Agustus 2023.
+
+- id: aturan-04
+  kind: rule
+  question: Pada Oktober 2022 pegawai membayar iuran terkait gaji ke dana pensiun yang disahkan Menteri Keuangan. Apakah iuran itu mengurangi penghasilan untuk PPh 21?
+  periods: ['2022-10']
+  clauses:
+    '2022-10': [pmk-252-2008/10]
+  answer: Ya. Kurangkan iuran yang dibayar pegawai tersebut dari bruto saat menghitung penghasilan neto. Penghasilan neto kemudian dikurangi PTKP untuk mendapat penghasilan kena pajak.
+
+- id: aturan-05
+  kind: rule
+  question: Pegawai bekerja penuh sepanjang 2023 dan hanya menerima gaji tetap. Bagaimana saya menentukan potongan pada slip November 2023?
+  periods: ['2023-11']
+  clauses:
+    '2023-11': [pmk-252-2008/13]
+  answer: Kalikan gaji teratur sebulan dengan 12 untuk memperkirakan penghasilan setahun. Hitung pajak atas penghasilan kena pajak setahun dengan tarif Pasal 17, lalu bagi pajaknya dengan 12.
+
+- id: aturan-06
+  kind: rule
+  question: Untuk gaji Februari 2024, pegawai berstatus TK/2 sejak awal tahun. Tabel tarif efektif bulanan mana yang saya pakai?
+  periods: ['2024-02']
+  clauses:
+    '2024-02': [pp-58-2023/2]
+  answer: Gunakan kategori B. Status tidak kawin dengan dua tanggungan masuk kategori B. Cari tarif berdasarkan penghasilan bruto bulan tersebut.
+
+- id: aturan-07
+  kind: rule
+  question: Saat menghitung gaji Mei 2024 untuk pegawai tetap yang bekerja sepanjang tahun, apakah saya kurangi biaya jabatan dahulu sebelum mengalikan gaji dengan tarif efektif bulanan?
+  periods: ['2024-05']
+  clauses:
+    '2024-05': [pmk-168-2023/15, pp-58-2023/2, pmk-168-2023/10]
+  answer: Gunakan penghasilan bruto Mei langsung. Tarif efektif bulanan sudah memperhitungkan biaya jabatan. Pengurangannya dihitung secara tersendiri saat menghitung pajak setahun pada masa terakhir.
+
+- id: aturan-08
+  kind: rule
+  question: Waktu menutup payroll Desember 2024, bagaimana membulatkan penghasilan kena pajak pegawai tetap sebesar Rp61.234.999?
+  periods: ['2024-12']
+  clauses:
+    '2024-12': [pmk-168-2023/8]
+  answer: Bulatkan ke bawah ke ribuan rupiah penuh. Gunakan Rp61.234.000 sebagai dasar penghitungan pajak.
+
+- id: aturan-09
+  kind: rule
+  question: Untuk Desember 2025, total potongan sebelumnya dari gaji pegawai melebihi pajak setahunnya. Kapan perusahaan harus mengembalikan selisihnya?
+  periods: ['2025-12']
+  clauses:
+    '2025-12': [pmk-168-2023/21]
+  answer: Kembalikan kelebihan potongan kepada pegawai beserta bukti potong paling lambat akhir Januari 2026, yaitu akhir bulan setelah masa pajak terakhir. Ketentuan pengembalian ini mengecualikan pajak yang ditanggung pemerintah.
+
+- id: aturan-10
+  kind: rule
+  question: Pegawai tetap bekerja sepanjang 2024. Untuk gaji Desember, apakah saya cukup memakai persentase bulanan yang digunakan pada November?
+  periods: ['2024-12']
+  clauses:
+    '2024-12': [pmk-168-2023/15]
+  answer: Hitung pajak setahun dengan tarif Pasal 17 atas penghasilan kena pajak setahun, lalu kurangi total potongan Januari sampai November. Selisih itu adalah hasil penghitungan Desember.
+
+- id: hitung-01
+  kind: calculation
+  question: Gaji bruto pegawai TK/0 tetap Rp4.500.000 sebulan sepanjang 2023 tanpa iuran pensiun. Berapa potongan gaji September 2023?
+  periods: ['2023-09']
+  clauses: {}
+  amounts:
+    '2023-09': {gross: 4500000, pension: 0, status: TK/0, amount: 0}
+  answer: Potongannya Rp0. Bruto setahun Rp54.000.000 dikurangi biaya jabatan Rp2.700.000 menghasilkan neto Rp51.300.000. Karena neto di bawah PTKP TK/0 sebesar Rp54.000.000, tidak ada pajak setahun yang harus dipotong.
+
+- id: hitung-02
+  kind: calculation
+  question: Pegawai K/0 bergaji bruto Rp10.000.000 dan membayar iuran pensiun Rp100.000 setiap bulan sepanjang 2024. Dari Januari sampai November kami memotong Rp200.000 tiap bulan. Berapa potongan Desember 2024?
+  periods: ['2024-12']
+  clauses: {}
+  amounts:
+    '2024-12': {gross: 10000000, pension: 100000, status: K/0, amount: 515000}
+  answer: Potong Rp515.000. Dari bruto setahun Rp120.000.000, kurangkan biaya jabatan Rp6.000.000, iuran Rp1.200.000, dan PTKP Rp58.500.000. Pajak atas sisanya adalah 5% × Rp54.300.000 = Rp2.715.000. Kurangi 11 × Rp200.000 yang sudah dipotong.
+
+- id: hitung-03
+  kind: calculation
+  question: Slip Maret 2024 menunjukkan bruto tepat Rp5.400.000. Untuk pegawai TK/0 tanpa iuran pensiun yang bekerja sepanjang tahun, berapa potongannya?
+  periods: ['2024-03']
+  clauses: {}
+  amounts:
+    '2024-03': {gross: 5400000, pension: 0, status: TK/0, amount: 0}
+  answer: Potongannya Rp0. Status TK/0 masuk kategori A dalam Lampiran huruf A PP 58/2023. Batas atas lapisan 0% mencakup Rp5.400.000, sehingga Rp5.400.000 × 0% = Rp0.
+
+- id: hitung-04
+  kind: calculation
+  question: Pegawai K/1 bekerja sepanjang 2024 dengan bruto Rp30.000.000 sebulan tanpa iuran pensiun. Berapa potongan April 2024?
+  periods: ['2024-04']
+  clauses: {}
+  amounts:
+    '2024-04': {gross: 30000000, pension: 0, status: K/1, amount: 3600000}
+  answer: Potong Rp3.600.000. Untuk K/1, gunakan kategori B dalam Lampiran huruf B PP 58/2023. Bruto Rp30.000.000 berada di atas Rp29.350.000 sampai dengan Rp31.450.000, sehingga potongannya 12% × Rp30.000.000.
+
+- id: hitung-05
+  kind: calculation
+  question: Pada September 2025, gaji bruto pegawai K/3 Rp6.700.000. Ia bekerja sepanjang tahun dengan gaji tetap dan tanpa iuran pensiun. Berapa potongan bulan itu?
+  periods: ['2025-09']
+  clauses: {}
+  amounts:
+    '2025-09': {gross: 6700000, pension: 0, status: K/3, amount: 16750}
+  answer: Potong Rp16.750. K/3 masuk kategori C dalam Lampiran huruf C PP 58/2023. Untuk bruto di atas Rp6.600.000 sampai dengan Rp6.950.000, tarifnya 0,25%. Kalikan Rp6.700.000 dengan 0,25%.
+
+- id: hitung-06
+  kind: calculation
+  question: Gaji bruto pegawai TK/0 Rp15.000.000 per bulan sepanjang 2022 tanpa iuran pensiun. Setelah biaya jabatan dan PTKP, penghasilan kena pajak setahun Rp120.000.000. Berapa potongan Agustus 2022?
+  periods: ['2022-08']
+  clauses: {}
+  amounts:
+    '2022-08': {gross: 15000000, pension: 0, status: TK/0, amount: 1000000}
+  answer: Potong Rp1.000.000. Pajak atas Rp60.000.000 pertama adalah 5% × Rp60.000.000 = Rp3.000.000. Sisanya dikenai 15% × Rp60.000.000 = Rp9.000.000. Bagi pajak setahun Rp12.000.000 dengan 12.
+
+- id: hitung-07
+  kind: calculation
+  question: Gaji bruto pegawai K/0 Rp17.000.000 setiap bulan tanpa iuran pensiun. Di rekap akhir tahun, penghasilan kena pajaknya Rp139.500.000. Pada Januari sampai November 2024 kami memotong Rp1.360.000 per bulan. Berapa yang harus dipotong atau dikembalikan pada Desember 2024?
+  periods: ['2024-12']
+  clauses: {}
+  amounts:
+    '2024-12': {gross: 17000000, pension: 0, status: K/0, amount: -35000}
+  answer: Kembalikan Rp35.000 kepada pegawai. Gunakan penghasilan kena pajak Rp139.500.000 dari rekap. Pajak setahun adalah 5% × Rp60.000.000 + 15% × Rp79.500.000 = Rp14.925.000. Jumlah yang telah dipotong Rp14.960.000, sehingga selisih Desember adalah −Rp35.000.
+
+- id: hitung-08
+  kind: calculation
+  question: Gaji bruto pegawai TK/0 Rp7.777.000 tiap bulan sepanjang 2023 tanpa iuran pensiun. Rekap tahunannya mencatat biaya jabatan Rp4.666.200 dan PTKP Rp54.000.000. Kami sudah memotong Rp144.404 sebulan dari Januari sampai November. Berapa potongan penutup Desember 2023?
+  periods: ['2023-12']
+  clauses: {}
+  amounts:
+    '2023-12': {gross: 7777000, pension: 0, status: TK/0, amount: 144406}
+  answer: Potong Rp144.406. Dari bruto setahun Rp93.324.000, kurangkan biaya jabatan Rp4.666.200 dan PTKP Rp54.000.000. Bulatkan Rp34.657.800 ke bawah menjadi Rp34.657.000. Pajak setahun adalah 5% × Rp34.657.000 = Rp1.732.850. Kurangkan potongan sebelumnya sebesar 11 × Rp144.404 = Rp1.588.444.
+
+- id: banding-01
+  kind: comparison
+  question: Gaji bruto Rp10 juta sebulan, iuran pensiun Rp100 ribu, status K/0. Pegawai bekerja sepanjang tahun dengan angka yang sama. Berapa PPh 21 untuk November 2023 dan Januari 2024?
+  periods: ['2023-11', '2024-01']
+  clauses: {}
+  amounts:
+    '2023-11': {gross: 10000000, pension: 100000, status: K/0, amount: 226250}
+    '2024-01': {gross: 10000000, pension: 100000, status: K/0, amount: 200000}
+  answer: >-
+    November 2023 sebesar Rp226.250. Bruto Rp120.000.000 setahun dikurangi biaya jabatan
+    Rp6.000.000, iuran Rp1.200.000, dan PTKP Rp58.500.000 menghasilkan penghasilan kena
+    pajak Rp54.300.000. Pajak setahun 5% × Rp54.300.000 = Rp2.715.000, dibagi 12.
+    Januari 2024 sebesar Rp200.000. Untuk K/0 dengan bruto Rp10.000.000, gunakan tarif
+    efektif kategori A sebesar 2% langsung pada bruto bulan itu.
+
+- id: banding-02
+  kind: comparison
+  question: Bagaimana perlakuan iuran pensiun yang dibayar pegawai lewat perusahaan ke dana pensiun yang disahkan saat memotong gaji Oktober 2023 dan Oktober 2024? Pegawai bekerja penuh sepanjang kedua tahun.
+  periods: ['2023-10', '2024-10']
+  clauses:
+    '2023-10': [pmk-252-2008/10, pmk-252-2008/13]
+    '2024-10': [pmk-168-2023/10, pmk-168-2023/15, pp-58-2023/2]
+  answer: >-
+    Pada Oktober 2023, kurangkan iuran terkait gaji tersebut saat memperkirakan penghasilan
+    neto setahun. Potongan bulanannya adalah pajak atas perkiraan penghasilan kena pajak
+    setahun dibagi 12. Pada Oktober 2024, kalikan tarif efektif bulanan langsung dengan
+    bruto. Iuran yang memenuhi syarat dikurangkan ketika menghitung pajak setahun pada masa terakhir.
+
+- id: banding-03
+  kind: comparison
+  question: Untuk pegawai tetap yang bekerja penuh setahun, apakah plafon biaya jabatan saat tutup payroll Desember 2023 berubah pada Desember 2024?
+  periods: ['2023-12', '2024-12']
+  clauses:
+    '2023-12': [pmk-250-2008/1]
+    '2024-12': [pmk-168-2023/10]
+  answer: >-
+    Besarnya sama pada kedua masa, yaitu 5% dari penghasilan bruto dengan batas Rp6.000.000
+    setahun atau Rp500.000 sebulan. Dasar hukum Desember 2023 adalah Pasal 1 PMK 250/2008.
+    Untuk Desember 2024, gunakan Pasal 10 PMK 168/2023.
+
+- id: banding-04
+  kind: comparison
+  question: Saat memeriksa payroll Juni 2022 dan Juni 2024, tanggal mana yang menentukan status PTKP untuk pegawai yang sudah tinggal dan bekerja di Indonesia sejak 2020?
+  periods: ['2022-06', '2024-06']
+  clauses:
+    '2022-06': [pmk-252-2008/10]
+    '2024-06': [pmk-168-2023/9]
+  answer: >-
+    Untuk Juni 2022, gunakan keadaan pada 1 Januari 2022. Untuk Juni 2024, gunakan keadaan
+    pada 1 Januari 2024. Kedua aturan memakai keadaan pada awal tahun kalender untuk pegawai ini.
+
+- id: banding-05
+  kind: comparison
+  question: Atasan ingin menerapkan tarif efektif bulanan pada slip Desember 2023 dan Januari 2024. Apakah caranya tepat untuk pegawai tetap yang bekerja penuh sepanjang kedua tahun?
+  periods: ['2023-12', '2024-01']
+  clauses:
+    '2023-12': [pmk-252-2008/13]
+    '2024-01': [pmk-168-2023/15, pp-58-2023/2, pp-58-2023/5]
+  answer: >-
+    Untuk Desember 2023, hitung pajak atas penghasilan kena pajak setahun, lalu kurangi
+    potongan Januari sampai November. PP 58/2023 mulai berlaku pada 1 Januari 2024.
+    Untuk Januari 2024, kalikan tarif efektif bulanan sesuai kategori PTKP dan lapisan bruto
+    dengan penghasilan bruto bulan itu.
+
+- id: perjelas-01
+  kind: clarify
+  question: Pegawai tetap kami berstatus K/0 dan bergaji Rp10 juta sebulan sepanjang tahun. Berapa potongannya?
+  periods: []
+  clauses: {}
+  answer: Slip gaji bulan dan tahun berapa yang sedang dihitung? Apakah pegawai membayar iuran pensiun melalui perusahaan, dan jika ya berapa sebulan?
+
+- id: perjelas-02
+  kind: clarify
+  question: Untuk slip Januari pegawai TK/1, saya harus pakai tarif efektif atau hitung setahun dulu?
+  periods: []
+  clauses: {}
+  answer: Januari tahun berapa? Tahun pada slip menentukan aturan pemotongan yang berlaku.
+
+- id: perjelas-03
+  kind: clarify
+  question: Saya sedang mengecek satu slip gaji pegawai tetap tahun 2024. Untuk slip itu, saya pakai tarif efektif atau tarif tahunan?
+  periods: []
+  clauses: {}
+  answer: Slip bulan apa pada 2024 yang ingin diperiksa, dan apakah itu bulan terakhir pegawai bekerja pada tahun itu? Cara menghitung pada masa pajak terakhir berbeda.
+
+- id: perjelas-04
+  kind: clarify
+  question: Saya ingin membandingkan potongan dua slip gaji pegawai yang sama, sebelum dan sesudah tarifnya berubah. Bisa bantu?
+  periods: []
+  clauses: {}
+  answer: Sebutkan bulan dan tahun untuk masing-masing slip. Untuk membandingkan jumlah potongan, sertakan juga bruto bulanan, iuran pensiun pegawai, dan status PTKP pada masing-masing tahun.
+
+- id: luar-01
+  kind: out_of_scope
+  question: Untuk April 2024, bagaimana langkah mengunggah pembetulan SPT Masa ke portal pajak dan mengecek status pengirimannya?
+  periods: ['2024-04']
+  clauses: {}
+  answer: Panduan pengunggahan dan pengecekan status pembetulan SPT tidak tersedia dalam dokumen asisten ini. Saya tidak dapat memastikan langkah di portal tersebut.
+
+- id: luar-02
+  kind: out_of_scope
+  question: Pada Agustus 2025, apakah kode usaha perusahaan kami memenuhi syarat fasilitas PPh 21 ditanggung pemerintah, dan formulir apa yang dibutuhkan?
+  periods: ['2025-08']
+  clauses: {}
+  answer: Saya tidak dapat menentukan kelayakan kode usaha atau formulirnya. Dokumen yang tersedia tidak memuat ketentuan fasilitas PPh 21 ditanggung pemerintah yang diperlukan untuk menjawab pertanyaan ini.
+
+- id: luar-03
+  kind: out_of_scope
+  question: Pada Februari 2024 kami membayar tagihan jasa ke vendor berbentuk PT. Berapa PPh 23 yang harus kami potong dari invoice?
+  periods: ['2024-02']
+  clauses: {}
+  answer: Tagihan ini menyangkut PPh 23 atas jasa vendor. Dokumen asisten mencakup PPh 21 pegawai tetap sehingga saya tidak dapat memberikan angka potongan untuk invoice tersebut.

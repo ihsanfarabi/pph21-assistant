@@ -1,0 +1,191 @@
+"""Connect the answer workflow to Azure OpenAI and Azure AI Search."""
+
+import os
+import re
+from datetime import date
+from functools import cache
+
+from azure.identity import DefaultAzureCredential, get_bearer_token_provider
+from azure.search.documents import SearchClient
+from azure.search.documents.indexes import SearchIndexClient
+from azure.search.documents.indexes.models import (
+    HnswAlgorithmConfiguration,
+    SearchField,
+    SearchIndex,
+    VectorSearch,
+    VectorSearchProfile,
+)
+from azure.search.documents.models import VectorizedQuery
+from openai import OpenAI, OpenAIError
+from opentelemetry import trace
+from pydantic import BaseModel
+
+from .answer import Draft, Query
+from .clauses import Clause, load_clauses
+
+_tracer = trace.get_tracer(__name__)
+_INDEX = "pasal"
+_EMBEDDING = "text-embedding-3-small"
+
+_PARSE = """\
+Ubah pertanyaan staf payroll tentang PPh 21 menjadi data terstruktur. Hari ini {today}.
+
+- Buat satu case untuk setiap masa pajak yang ditanyakan. Bulan yang hanya menjadi latar belakang, seperti bulan \
+pegawai menikah, bukan masa pajak yang ditanyakan.
+- Isi year dan month hanya jika disebut atau jelas dari kata seperti "bulan ini". Selain itu isi null.
+- gross dan pension adalah rupiah per bulan. Isi pension 0 hanya jika pengguna menyatakan tidak ada iuran. \
+Jika tidak disebut, isi null.
+- status ditulis seperti "TK/0" atau "K/2".
+- withheld adalah potongan Januari–November yang sudah dilakukan, jika disebut.
+- needs_amount benar hanya jika pengguna meminta jumlah PPh 21 yang dipotong atau dikembalikan untuk seorang \
+pegawai. PTKP, biaya jabatan, tarif, dan batas bukan jumlah PPh 21.
+- needs_rules benar jika pengguna meminta aturan, PTKP, tarif, batas, cara, atau alasan.
+- in_scope salah untuk topik selain PPh 21 pegawai tetap, dan untuk PPh 23, pelaporan SPT, pajak yang ditanggung \
+pemerintah, bonus, THR, PNS, pensiunan, pegawai tidak tetap, serta pegawai yang tidak bekerja setahun penuh. \
+Jika tidak satu pun disebut, anggap pegawai tetap yang bekerja setahun penuh dan isi in_scope benar.
+- Jangan menghitung atau menebak angka.
+"""
+
+_WRITE = """\
+Jawab pertanyaan staf payroll tentang PPh 21 hanya dari pasal dan fakta yang diberikan.
+
+- Setiap statement membahas satu masa pajak. Isi period seperti pada judul pasalnya, misalnya "2024-01".
+- Isi clauses dengan ID semua pasal yang mendukung statement itu. Salin ID persis tanpa nomor ayat, dan hanya \
+dari masa pajak yang sama. Untuk perbandingan, tulis statement terpisah yang hanya membahas masanya sendiri.
+- Jangan menghitung. Tulis angka rupiah hanya jika ada di pasal yang dikutip, fakta, atau pertanyaan. Jika jawabannya \
+perlu hitungan, jelaskan caranya tanpa menulis hasilnya.
+- Mulai dengan jawaban langsung. Pakai kalimat pendek yang dipahami staf payroll. Jangan menyebut hal yang tidak \
+ditanyakan atau tidak memengaruhi jawaban.
+- Pakai "ya" atau "tidak" hanya untuk pertanyaan ya/tidak.
+- Jika pengguna bertanya apakah suatu cara berlaku, jawab "ya" hanya jika pasal untuk masa pajak itu mengatur cara \
+tersebut. Jika pasalnya mengatur cara lain, jawab "tidak" lalu jelaskan cara yang berlaku.
+- Jika ada bagian pertanyaan yang tidak dijawab oleh pasal, sebutkan di unanswered. Jika semuanya terjawab, \
+kosongkan unanswered.
+"""
+
+
+@cache
+def _credential() -> DefaultAzureCredential:
+    return DefaultAzureCredential()
+
+
+@cache
+def openai_client() -> OpenAI:
+    token = get_bearer_token_provider(_credential(), "https://ai.azure.com/.default")
+    return OpenAI(base_url=os.environ["AZURE_OPENAI_ENDPOINT"], api_key=token, timeout=30)
+
+
+@cache
+def search_client() -> SearchClient:
+    # Both timeouts default to 300 seconds, far longer than anyone waits for an answer.
+    return SearchClient(os.environ["AZURE_SEARCH_ENDPOINT"], _INDEX, _credential(), connection_timeout=5, read_timeout=10)
+
+
+def _embed(texts: list[str]) -> list[list[float]]:
+    return [item.embedding for item in openai_client().embeddings.create(model=_EMBEDDING, input=texts).data]
+
+
+def _key(clause_id: str) -> str:
+    """Search keys cannot contain a slash."""
+    return clause_id.replace("/", "_")
+
+
+@cache
+def _clauses_by_key() -> dict[str, Clause]:
+    return {_key(clause.id): clause for clause in load_clauses()}
+
+
+def period_filter(period: date) -> str:
+    start = f"{period.isoformat()}T00:00:00Z"
+    return f"valid_from le {start} and (valid_to eq null or valid_to gt {start})"
+
+
+def search(text: str, period: date | None) -> list[Clause]:
+    """Return the five best articles. Without a period, include superseded ones."""
+    with _tracer.start_as_current_span("search articles") as span:
+        found = search_client().search(
+            text,
+            vector_queries=[VectorizedQuery(vector=_embed([text])[0], k_nearest_neighbors=50, fields="vector")],
+            filter=period_filter(period) if period else None,
+            select=["id"],
+            top=5,
+        )
+        clauses = [_clauses_by_key()[doc["id"]] for doc in found]
+        span.set_attributes({"period": str(period), "articles": [clause.id for clause in clauses]})
+        return clauses
+
+
+def build_index() -> None:
+    fields = [
+        SearchField(name="id", type="Edm.String", key=True),
+        SearchField(name="text", type="Edm.String", searchable=True, analyzer_name="id.microsoft"),
+        SearchField(name="vector", type="Collection(Edm.Single)", searchable=True,
+                    vector_search_dimensions=1536, vector_search_profile_name="default"),
+        SearchField(name="valid_from", type="Edm.DateTimeOffset", filterable=True),
+        SearchField(name="valid_to", type="Edm.DateTimeOffset", filterable=True),
+    ]
+    vector_search = VectorSearch(
+        algorithms=[HnswAlgorithmConfiguration(name="hnsw")],
+        profiles=[VectorSearchProfile(name="default", algorithm_configuration_name="hnsw")],
+    )
+    SearchIndexClient(os.environ["AZURE_SEARCH_ENDPOINT"], _credential()).create_or_update_index(
+        SearchIndex(name=_INDEX, fields=fields, vector_search=vector_search)
+    )
+    clauses = load_clauses()
+    documents = [
+        {
+            "id": _key(clause.id),
+            "text": clause.text,
+            "vector": vector,
+            "valid_from": f"{clause.valid_from.isoformat()}T00:00:00Z",
+            "valid_to": f"{clause.valid_to.isoformat()}T00:00:00Z" if clause.valid_to else None,
+        }
+        for clause, vector in zip(clauses, _embed([clause.text for clause in clauses]), strict=True)
+    ]
+    failed = [result.key for result in search_client().upload_documents(documents) if not result.succeeded]
+    if failed:
+        raise RuntimeError(f"Pasal gagal diindeks: {', '.join(failed)}")
+    print(f"{len(documents)} pasal diindeks.")
+
+
+class AzureModel:
+    def __init__(self) -> None:
+        self.input_tokens = 0
+        self.output_tokens = 0
+
+    def _ask[T: BaseModel](self, instructions: str, content: str, output: type[T], effort: str) -> T:
+        # Record token counts only. Questions may contain payroll data.
+        with _tracer.start_as_current_span(f"model {output.__name__}") as span:
+            response = openai_client().responses.parse(
+                model=os.environ.get("AZURE_OPENAI_MODEL", "gpt-5.4-mini"),
+                instructions=instructions, input=content, text_format=output, reasoning={"effort": effort},
+            )
+            span.set_attributes({
+                "gen_ai.usage.input_tokens": response.usage.input_tokens,
+                "gen_ai.usage.output_tokens": response.usage.output_tokens,
+            })
+        self.input_tokens += response.usage.input_tokens
+        self.output_tokens += response.usage.output_tokens
+        if response.output_parsed is None:
+            raise OpenAIError("Model tidak mengembalikan data terstruktur.")
+        return response.output_parsed
+
+    def parse(self, question: str, today: date) -> Query:
+        return self._ask(_PARSE.format(today=today.isoformat()), question, Query, "low")
+
+    def write(self, question: str, hits: dict[str, list[Clause]], facts: list[str]) -> Draft:
+        sections = [f"Pertanyaan: {question}", "Fakta:\n" + "\n".join(facts or ["-"])]
+        for period, clauses in hits.items():
+            articles = "\n\n".join(f"[{clause.id}]\n{clause.text}" for clause in clauses)
+            sections.append(f"# Pasal untuk masa pajak {period}\n\n{articles or 'Tidak ada pasal yang ditemukan.'}")
+        draft = self._ask(_WRITE, "\n\n".join(sections), Draft, "medium")
+        for statement in draft.statements:
+            # The model sometimes adds brackets or a paragraph, such as pmk-168-2023/21(1).
+            statement.clauses = [
+                match[0] if (match := re.search(r"[\w-]+/\d+", cited)) else cited for cited in statement.clauses
+            ]
+        return draft
+
+
+if __name__ == "__main__":
+    build_index()
