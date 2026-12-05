@@ -7,9 +7,11 @@
 | Semua pasal wajib ada di lima hasil pertama | 9 dari 10 (90%) | ≥ 90% |
 | Hitungan benar sampai rupiah | 0 dari 0 | 100% |
 | Bertanya balik atau mengaku tidak tahu | 0 dari 0 | 100% |
-| Jawaban benar dan didukung kutipan | 9 dari 10 perlu dinilai, sisanya gagal | ≥ 90% |
+| Jawaban benar dan didukung kutipan | 7 dari 10 | ≥ 90% |
 | Biaya rata-rata per pertanyaan | $0.0103 | Dicatat |
 | Latensi p95 | 13.6 detik | Dicatat |
+
+Dinilai oleh Claude (AI) pada 5 Desember 2026, belum diperiksa manusia. Jawaban gagal jika isinya salah, pasalnya tidak mendukung, atau ada langkah atau syarat yang hilang sehingga orang yang mengikutinya salah memotong pajak.
 
 ## baru-01
 
@@ -21,7 +23,7 @@
 
 **Jawaban rujukan:** Tidak. Kalikan tarif efektif bulanan langsung dengan penghasilan bruto Juli. Iuran baru dikurangkan saat menghitung pajak setahun pada masa pajak terakhir.
 
-- [ ] benar dan didukung kutipan
+- [x] benar dan didukung kutipan
 
 ## baru-02
 
@@ -36,7 +38,7 @@
 
 **Pasal wajib yang hilang dari pencarian:** pmk-168-2023/15. Hasil pencarian: {'2025-03': ['pmk-168-2023/7', 'pmk-168-2023/10', 'pmk-168-2023/12', 'pmk-168-2023/11', 'pmk-168-2023/18']}
 
-- [ ] benar dan didukung kutipan
+- [ ] benar dan didukung kutipan. **Gagal:** zakat tidak mengurangi potongan bulanan sejak 2024.
 
 ## baru-03
 
@@ -48,7 +50,7 @@
 
 **Jawaban rujukan:** Hanya PTKP untuk dirinya sendiri, yaitu Rp54.000.000 setahun. Tambahan status kawin dan tanggungan tidak dihitung karena suaminya berpenghasilan.
 
-- [ ] benar dan didukung kutipan
+- [x] benar dan didukung kutipan
 
 ## baru-04
 
@@ -71,7 +73,7 @@ Otomatis: **gagal**
 
 **Jawaban rujukan:** Paling lambat akhir Agustus 2024. Pajak terutang saat gaji dibayar atau menjadi terutang, mana yang lebih dulu, dan dipotong paling lambat akhir bulan itu.
 
-- [ ] benar dan didukung kutipan
+- [x] benar dan didukung kutipan
 
 ## baru-06
 
@@ -83,7 +85,7 @@ Otomatis: **gagal**
 
 **Jawaban rujukan:** Tarifnya 15% untuk bagian penghasilan kena pajak di atas Rp60.000.000 sampai dengan Rp250.000.000.
 
-- [ ] benar dan didukung kutipan
+- [x] benar dan didukung kutipan
 
 ## baru-07
 
@@ -95,7 +97,7 @@ Otomatis: **gagal**
 
 **Jawaban rujukan:** Tidak. Biaya jabatan dihitung di masing-masing pemberi kerja, jadi perusahaan memakai batas Rp6.000.000 setahun secara penuh.
 
-- [ ] benar dan didukung kutipan
+- [x] benar dan didukung kutipan
 
 ## baru-08
 
@@ -107,7 +109,7 @@ Otomatis: **gagal**
 
 **Jawaban rujukan:** Tidak. Februari 2024 memakai tarif efektif bulanan dikali penghasilan bruto bulan itu. Cara setahun dibagi 12 berlaku sampai November 2023.
 
-- [ ] benar dan didukung kutipan
+- [x] benar dan didukung kutipan
 
 ## baru-09
 
@@ -120,7 +122,7 @@ Otomatis: **gagal**
 
 **Jawaban rujukan:** Pada Desember 2023 tidak, karena pengurang dalam pemotongan hanya biaya jabatan dan iuran pensiun atau hari tua. Pada Desember 2024 boleh, jika zakat dibayar melalui pemberi kerja kepada lembaga yang dibentuk atau disahkan pemerintah.
 
-- [ ] benar dan didukung kutipan
+- [ ] benar dan didukung kutipan. **Gagal:** syarat zakat harus lewat lembaga yang dibentuk atau disahkan pemerintah tidak disebut untuk Desember 2024.
 
 ## baru-10
 
@@ -133,4 +135,4 @@ Otomatis: **gagal**
 
 **Jawaban rujukan:** Pada Juli 2023, perkirakan penghasilan setahun, hitung pajaknya dengan tarif Pasal 17, lalu bagi 12. Pada Juli 2024, kalikan tarif efektif bulanan dengan penghasilan bruto bulan itu.
 
-- [ ] benar dan didukung kutipan
+- [x] benar dan didukung kutipan
