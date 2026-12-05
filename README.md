@@ -6,7 +6,7 @@ Payroll staff in Indonesia can ask this assistant about PPh 21, the income tax w
 
 The rules changed on 1 January 2024, so the same salary can have a different deduction in November 2023 and January 2024. An assistant that mixes the two sets of rules gives wrong numbers.
 
-![The assistant answers one question with a deduction of Rp226,250 for November 2023 and Rp200,000 for January 2024, each with its own articles.](docs/screenshot.jpg)
+![The assistant answers one question with a worksheet for each month: Rp226,250 for November 2023 and Rp200,000 for January 2024, with the article behind each line. The data read from the question is shown next to it.](docs/screenshot.jpg)
 
 ## How it works
 
