@@ -2,11 +2,11 @@
 
 Payroll staff in Indonesia can ask this assistant about PPh 21, the income tax withheld from salaries. It answers with the rules that applied in the month they ask about, and cites the articles. The app and its test questions are in Indonesian.
 
-**[Try the live demo](https://pph21.bravestone-7cf4f2a7.southeastasia.azurecontainerapps.io/)**. It accepts up to 10 questions per visitor and 30 in total each day.
-
 The rules changed on 1 January 2024, so the same salary can have a different deduction in November 2023 and January 2024. An assistant that mixes the two sets of rules gives wrong numbers.
 
-![The assistant answers one question with a worksheet for each month: Rp226,250 for November 2023 and Rp200,000 for January 2024, with the article behind each line. The data read from the question is shown next to it.](docs/screenshot.jpg)
+![A payroll question gets a worksheet for each month: Rp226,250 for November 2023 and Rp200,000 for January 2024, with the article behind each line. When a question leaves out the salary, the assistant asks for it, then answers Rp360,000 for March 2024.](docs/demo.gif)
+
+[Watch the demo with full-size text (MP4)](docs/demo.mp4). The recording shows the live demo answering three questions with the Azure model, before the demo was shut down.
 
 ## How it works
 
@@ -73,17 +73,16 @@ The first 14 rule questions were also used to tune the assistant, so the 10 new 
 - Answers can leave out a step or condition. This caused 3 of the 4 wrong rule answers.
 - It sometimes asks for a month that is already in the question.
 - The model occasionally inserts a word from another language.
-- The demo's daily question limit restarts from zero when the app restarts or is redeployed.
 
-## Running on Azure
+## How the demo ran on Azure
 
-The live demo runs on Azure Container Apps in Southeast Asia.
+The live demo ran on Azure Container Apps in Southeast Asia until December 2026. It was shut down to stop the monthly cost. The steps under "Run it yourself" rebuild it.
 
-- The app signs in to Azure OpenAI, Azure AI Search, and the container registry with a managed identity, so it holds no API keys. Its roles are AcrPull, Cognitive Services OpenAI User, and Search Index Data Reader. It can read the index but not change it.
-- One small replica (0.25 CPU, 0.5 GiB) always runs. This keeps the in-memory question limit in place, and visitors do not wait for a cold start.
-- Application Insights traces each request. Its Log Analytics workspace accepts at most 0.1 GB a day.
-- Search runs on the free tier. At the limit of 30 questions a day, the demo costs about $11–16 a month.
-- CI runs the tests on every push and pull request. The image is built and deployed by hand.
+- The app signed in to Azure OpenAI, Azure AI Search, and the container registry with a managed identity, so it held no API keys. Its roles were AcrPull, Cognitive Services OpenAI User, and Search Index Data Reader. It could read the index but not change it.
+- One small replica (0.25 CPU, 0.5 GiB) always ran. This kept the in-memory limit of 10 questions per visitor and 30 a day in place, and visitors did not wait for a cold start.
+- Application Insights traced each request. Its Log Analytics workspace accepted at most 0.1 GB a day.
+- Search ran on the free tier. At the daily question limit, the demo cost about $11–16 a month.
+- CI runs the tests on every push and pull request. The image was built and deployed by hand.
 
 ## Run it yourself
 
