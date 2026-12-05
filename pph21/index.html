@@ -1,4 +1,4 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="id">
 <head>
 <meta charset="utf-8">
@@ -6,108 +6,181 @@
 <title>Tanya aturan PPh 21</title>
 <link rel="icon" href="data:,">
 <style>
-  /* Payslips in Indonesia are often printed on carbonless paper with coloured copies.
-     Here the colour shows which rules an answer uses: pink before 2024, yellow since 2024. */
   :root {
     --ink: #23265e;
     --ink-soft: #565a8c;
     --line: #c9cce3;
+    --desk: #e9ebf4;
+    --paper: #ffffff;
     --pink: #f9d5dc;
     --yellow: #fbefa6;
-    --error: #a3211a;
+    --flag: #a3211a;
     color-scheme: light;
   }
   * { box-sizing: border-box; }
   body {
-    margin: 0;
-    padding: 2.5rem 1.25rem 4rem;
-    background: #fff;
-    color: var(--ink);
-    font: 1.0625rem/1.55 "Trebuchet MS", "Segoe UI", "Noto Sans", sans-serif;
+    margin: 0; background: var(--desk); color: var(--ink);
+    font: 1rem/1.55 "Trebuchet MS", "Segoe UI", "Noto Sans", sans-serif;
   }
-  main { max-width: 44rem; margin: 0 auto; }
-  h1 { margin: 0; font-size: 2.25rem; line-height: 1.15; letter-spacing: -0.02em; }
-  p { margin: 0.75rem 0 0; }
-  .note { color: var(--ink-soft); font-size: 0.9375rem; }
+  :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; box-shadow: 0 0 0 6px #fff; }
+  [tabindex="-1"]:focus { outline: none; box-shadow: none; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  a { color: inherit; }
 
-  form { margin-top: 2rem; }
+  .page {
+    display: grid; grid-template-columns: 19rem minmax(0, 1fr); gap: 2.5rem;
+    max-width: 76rem; margin: 0 auto; padding: 2.5rem 1.5rem 3rem;
+  }
+
+  /* Left: the question stays in view while the worksheets are read. */
+  .ask { position: sticky; top: 1.5rem; align-self: start; }
+  h1 { margin: 0; font-size: 1.875rem; line-height: 1.15; letter-spacing: -0.02em; }
+  .intro { margin: 0.5rem 0 1.5rem; color: var(--ink-soft); font-size: 0.9375rem; }
   label { display: block; font-weight: 700; }
   textarea {
-    display: block; width: 100%; min-height: 6.5rem; margin-top: 0.5rem; padding: 0.75rem;
-    border: 2px solid var(--ink); border-radius: 4px; background: #fff; color: inherit; font: inherit; resize: vertical;
+    display: block; width: 100%; min-height: 7.5rem; margin-top: 0.375rem; padding: 0.75rem;
+    border: 2px solid var(--ink); border-radius: 4px; background: var(--paper);
+    color: inherit; font: inherit; resize: vertical;
   }
-  button { font: inherit; color: inherit; cursor: pointer; }
+  .hint { margin: 0.375rem 0 0; color: var(--ink-soft); font-size: 0.875rem; }
   #send {
-    margin-top: 0.75rem; padding: 0.625rem 1.5rem; min-height: 2.75rem;
-    border: 0; border-radius: 4px; background: var(--ink); color: #fff; font-weight: 700;
+    width: 100%; margin-top: 0.75rem; min-height: 2.75rem; border: 0; border-radius: 4px;
+    background: var(--ink); color: #fff; font-weight: 700;
   }
-  #send:disabled { background: var(--ink-soft); cursor: progress; }
-  :focus-visible { outline: 3px solid #e08a00; outline-offset: 2px; }
+  #send[aria-disabled="true"] { background: var(--ink-soft); cursor: progress; }
+  .asked { display: none; }
 
-  .examples { margin: 1.5rem 0 0; padding: 0; list-style: none; }
-  .examples button {
-    width: 100%; padding: 0.625rem 0; border: 0; border-top: 1px solid var(--line);
-    background: none; text-align: left; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 0.2em;
-  }
-  .examples button:hover { text-decoration-color: currentColor; }
+  .read { margin: 1.5rem 0 0; padding: 0.75rem 0 0; border-top: 1px solid var(--line); }
+  .read h2 { margin: 0 0 0.5rem; font-size: 0.9375rem; }
+  .read dl { display: grid; grid-template-columns: auto 1fr; gap: 0.25rem 1rem; margin: 0; font-size: 0.9375rem; }
+  .read dt { color: var(--ink-soft); }
+  .read dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .read dd.missing { color: var(--flag); }
+  .read p { margin: 0.5rem 0 0; color: var(--ink-soft); font-size: 0.8125rem; }
 
-  #result { margin-top: 2.5rem; }
-  #result > p { margin: 0 0 1rem; }
-  .error { color: var(--error); font-weight: 700; }
-  .slip {
-    position: relative; margin-top: 1rem; padding: 1.25rem 1.25rem 1.25rem 3.25rem;
-    background: var(--yellow); overflow-wrap: break-word;
+  .foot { grid-column: 1 / -1; max-width: 40rem; margin: 0; color: var(--ink-soft); font-size: 0.8125rem; }
+
+  /* Right: the answer. */
+  #result > p { margin: 0; max-width: 40rem; }
+  .summary { margin: 0; max-width: 40rem; font-size: 1.375rem; line-height: 1.3; }
+  .sheets { display: grid; grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr)); gap: 1.5rem; margin-top: 1.75rem; align-items: start; }
+
+  /* The worksheet: continuous form paper, one per tax month. Pink before 2024, yellow after. */
+  .sheet {
+    position: relative; max-width: 44rem; padding: 1.25rem 1.25rem 1.25rem 3rem; background: var(--yellow);
+    box-shadow: 0 1px 0 rgb(35 38 94 / 20%); overflow-wrap: break-word;
   }
-  .slip.old { background: var(--pink); }
+  .sheet.old { background: var(--pink); }
   /* Feed holes of continuous form paper. */
-  .slip::before {
-    content: ""; position: absolute; inset: 0 auto 0 0; width: 2rem;
+  .sheet::before {
+    content: ""; position: absolute; inset: 0 auto 0 0; width: 1.875rem;
     border-right: 1px dashed rgb(35 38 94 / 35%);
-    background: radial-gradient(circle at center, #fff 0.3rem, transparent 0.34rem) center top / 2rem 1.75rem repeat-y;
+    background: radial-gradient(circle at center, var(--desk) 0.3rem, transparent 0.34rem) center top / 1.875rem 1.75rem repeat-y;
   }
-  .slip h2 { margin: 0; font-size: 1.25rem; line-height: 1.3; }
-  .slip .rules { margin: 0; font-size: 0.9375rem; }
-  .slip .amount { font-size: 2rem; line-height: 1.2; font-weight: 700; font-variant-numeric: tabular-nums; }
-  details { margin-top: 0.75rem; font-size: 0.9375rem; }
-  summary { cursor: pointer; padding: 0.25rem 0; }
-  details div { max-height: 18rem; overflow: auto; padding: 0.75rem; background: rgb(255 255 255 / 65%); white-space: pre-line; }
-  a { color: inherit; }
-  .unanswered { margin-top: 1.5rem; }
+  .sheet h3 { margin: 0; font-size: 1.25rem; line-height: 1.25; }
+  .sheet .rule { margin: 0 0 0.875rem; font-size: 0.875rem; }
+  .sheet table { width: 100%; border-collapse: collapse; font-size: 0.9375rem; font-variant-numeric: tabular-nums; }
+  .sheet tr.quote-row td { padding: 0 0 0.5rem; }
+  .sheet td { padding: 0.375rem 0; border-bottom: 1px solid rgb(35 38 94 / 18%); vertical-align: top; }
+  .sheet td.n { text-align: right; white-space: nowrap; padding-left: 0.75rem; }
+  .sheet .detail { display: block; font-size: 0.875rem; }
+  .sheet tr.subtotal td { font-weight: 700; }
+  .sheet tr.total td { padding-top: 0.625rem; border-top: 3px double var(--ink); border-bottom: 0; font-weight: 700; }
+  .sheet tr.total td.n { font-size: 1.75rem; line-height: 1.15; }
+  .sheet tr.total .detail { font-weight: 400; }
+  .explain { margin-top: 1rem; font-size: 0.9375rem; }
+  .explain p { margin: 0.75rem 0 0; }
+  .cite {
+    display: inline-block; margin: 0.125rem 0.75rem 0 0; padding: 0.125rem 0; min-height: 1.75rem;
+    border: 0; background: none; font-size: 0.8125rem; color: var(--ink-soft);
+    text-align: left; white-space: nowrap; text-decoration: underline; text-underline-offset: 0.2em;
+  }
+  .cite[aria-expanded="true"] { color: var(--ink); font-weight: 700; }
+  .quote {
+    max-height: 16rem; overflow: auto; margin: 0; padding: 0.625rem 0.75rem;
+    background: rgb(255 255 255 / 70%); font-size: 0.875rem; line-height: 1.5; white-space: pre-line;
+  }
+  .quote a { display: inline-block; margin-top: 0.375rem; }
+
+  .notice { max-width: 36rem; padding: 1rem 1.25rem; border-left: 4px solid var(--ink-soft); background: var(--paper); }
+  .notice.flag { border-left-color: var(--flag); }
+  .notice h2 { margin: 0; font-size: 1.25rem; line-height: 1.3; }
+  .notice p { margin: 0.375rem 0 0; }
+  .unanswered { max-width: 40rem; margin-top: 1.5rem; }
   .unanswered ul { margin: 0.25rem 0 0; padding-left: 1.25rem; }
-  @media (max-width: 30rem) {
-    body { padding-top: 1.5rem; }
-    h1 { font-size: 1.75rem; }
-    .slip { padding-left: 2.75rem; }
+
+  .start h2 { margin: 0 0 0.75rem; font-size: 1.25rem; }
+  .start ul { margin: 0; padding: 0; list-style: none; max-width: 40rem; }
+  .start button {
+    width: 100%; min-height: 2.75rem; margin-bottom: 0.5rem; padding: 0.75rem 1rem;
+    border: 1px solid var(--line); border-radius: 4px; background: var(--paper); text-align: left;
   }
+  .start button:hover { border-color: var(--ink); }
+
+  /* Phones: after an answer, the question shrinks to one box above the worksheets. */
+  @media (max-width: 52rem) {
+    .page { grid-template-columns: minmax(0, 1fr); gap: 1.75rem; padding: 1.5rem 1rem 2.5rem; }
+    .ask { position: static; }
+    h1 { font-size: 1.625rem; }
+    body[data-state="answered"] #form, body[data-state="answered"] .intro { display: none; }
+    body[data-state="answered"] .asked { display: block; }
+    .asked { margin-top: 0.75rem; padding: 0.75rem; background: var(--paper); border-radius: 4px; font-size: 0.9375rem; overflow-wrap: break-word; }
+    .asked button { min-height: 2.75rem; padding: 0; border: 0; background: none; font-weight: 700; text-decoration: underline; }
+    .read { margin-top: 1rem; }
+    .sheets { grid-template-columns: 1fr; }
+    .sheet { padding: 1rem 1rem 1rem 2.5rem; }
+    .sheet tr.total td.n { font-size: 1.5rem; }
+    .cite { white-space: normal; }
+    .sheet::before { width: 1.5rem; background-size: 1.5rem 1.75rem; }
+  }
+  [hidden] { display: none !important; }
 </style>
 </head>
-<body>
-<main>
-  <h1>Tanya aturan PPh 21</h1>
-  <p>Untuk gaji pegawai tetap sejak Januari 2022. Jawabannya memakai aturan yang berlaku di bulan yang kamu tanyakan.</p>
+<body data-state="empty">
+<div class="page">
+  <aside class="ask">
+    <h1>Tanya aturan PPh 21</h1>
+    <p class="intro">Untuk gaji pegawai tetap sejak Januari 2022. Setiap bulan dihitung dengan aturan yang berlaku di bulan itu.</p>
 
-  <form id="form">
-    <label for="question">Pertanyaan</label>
-    <textarea id="question" required maxlength="1000" aria-describedby="privacy"></textarea>
-    <p class="note" id="privacy">Sebutkan bulan dan tahunnya. Jangan masukkan nama atau data pribadi pegawai.</p>
-    <button id="send">Tanyakan</button>
-  </form>
+    <form id="form">
+      <label for="question">Pertanyaan</label>
+      <textarea id="question" required maxlength="1000" aria-describedby="hint"></textarea>
+      <p class="hint" id="hint">Tulis gaji sebulan, status PTKP (misalnya K/1), serta bulan dan tahunnya. Jangan tulis nama pegawai.</p>
+      <button id="send">Tanyakan</button>
+    </form>
 
-  <ul class="examples" aria-label="Contoh pertanyaan">
-    <li><button type="button">Gaji Rp10 juta sebulan, iuran pensiun Rp100 ribu, status K/0. Berapa PPh 21 untuk November 2023 dan Januari 2024?</button></li>
-    <li><button type="button">Apakah zakat yang dibayar lewat perusahaan memperkecil potongan di slip Maret 2025?</button></li>
-    <li><button type="button">Apa beda cara menghitung potongan gaji tetap di slip Juli 2023 dan Juli 2024?</button></li>
-  </ul>
+    <div class="asked">
+      <span id="asked"></span><br>
+      <button type="button" id="edit">Ubah pertanyaan</button>
+    </div>
 
-  <section id="result" aria-live="polite"></section>
-  <p class="note">Ini proyek portofolio, bukan nasihat pajak. Periksa pasal yang dikutip sebelum memakai jawabannya.</p>
-</main>
+    <section class="read" id="read" aria-labelledby="read-title" hidden>
+      <h2 id="read-title">Data yang terbaca</h2>
+      <dl id="read-list"></dl>
+      <p>Kalau ada yang salah baca, ubah pertanyaannya lalu tanyakan lagi.</p>
+    </section>
+  </aside>
+
+  <main id="result" aria-live="polite">
+    <div class="start">
+      <h2>Mulai dari contoh</h2>
+      <ul id="examples">
+        <li><button type="button">Gaji Rp10 juta sebulan, iuran pensiun Rp100 ribu, status K/0. Berapa PPh 21 untuk November 2023 dan Januari 2024?</button></li>
+        <li><button type="button">Apakah zakat yang dibayar lewat perusahaan memperkecil potongan di slip Maret 2025?</button></li>
+        <li><button type="button">Apa beda cara menghitung potongan gaji tetap di slip Juli 2023 dan Juli 2024?</button></li>
+      </ul>
+    </div>
+  </main>
+
+  <p class="foot">Proyek portofolio, bukan nasihat pajak. Periksa pasal yang dikutip sebelum memakai jawabannya. <a href="https://github.com/ihsanfarabi/pph21-assistant">Kode dan hasil evaluasi di GitHub</a></p>
+</div>
 
 <script>
 const form = document.getElementById("form");
 const question = document.getElementById("question");
 const send = document.getElementById("send");
 const result = document.getElementById("result");
+const start = result.querySelector(".start");
 
 // Build every element with textContent: answers come from a model and must never run as HTML.
 function element(tag, text, className) {
@@ -119,6 +192,9 @@ function element(tag, text, className) {
 
 const monthName = (period) =>
   new Date(period + "-01T00:00:00").toLocaleDateString("id-ID", { month: "long", year: "numeric" });
+const rupiah = (amount) => "Rp" + amount.toLocaleString("id-ID");
+// Since 2024, every month except December uses the monthly effective rate, which ignores pension.
+const effectiveRate = (period) => period >= "2024-01" && !period.endsWith("-12");
 
 // "pmk-252-2008/13" becomes "PMK 252/2008 Pasal 13".
 function articleName(id) {
@@ -126,33 +202,154 @@ function articleName(id) {
   return `${kind.toUpperCase()} ${number}/${year} Pasal ${article}`;
 }
 
-function slip(period, parts, sources) {
-  const old = period < "2024-01";
-  const node = element("article", "", old ? "slip old" : "slip");
-  node.append(element("h2", monthName(period)));
-  node.append(element("p", old ? "Aturan sebelum 2024" : "Aturan sejak 2024", "rules"));
-  for (const part of parts) {
-    const text = part.text.replace(/\b20\d\d-\d\d\b/g, monthName);
-    node.append(element("p", text, part.amount === null ? "" : "amount"));
+let quotes = 0;
+
+// A citation button opens the article text in a box placed right after it.
+function citation(id, sources, box) {
+  const button = element("button", articleName(id), "cite");
+  button.type = "button";
+  const source = sources.find((item) => item.id === id);
+  if (!source) return button;
+  const quote = element("div", source.text, "quote");
+  quote.id = `quote-${++quotes}`;
+  quote.hidden = true;
+  const link = element("a", "Buka dokumen resmi" + (source.page ? ` (halaman ${source.page})` : ""));
+  link.href = source.url;
+  link.target = "_blank";
+  link.rel = "noreferrer";
+  quote.append(element("br"), link);
+  box.append(quote);
+  button.setAttribute("aria-expanded", "false");
+  button.setAttribute("aria-controls", quote.id);
+  button.addEventListener("click", () => {
+    const open = button.getAttribute("aria-expanded") === "true";
+    button.setAttribute("aria-expanded", String(!open));
+    (box.closest("tr") || quote).hidden = open;
+    quote.hidden = open;
+  });
+  return button;
+}
+
+function worksheet(steps, sources) {
+  const table = element("table");
+  for (const step of steps) {
+    const row = element("tr", "", step.kind === "line" ? "" : step.kind);
+    const label = element("td", step.label);
+    if (step.note) label.append(element("span", step.note, "detail"));
+    const quoteRow = element("tr", "", "quote-row");
+    const quoteCell = element("td");
+    quoteCell.colSpan = 2;
+    quoteRow.append(quoteCell);
+    quoteRow.hidden = true;
+    if (!step.note) label.append(element("br"));
+    label.append(citation(step.clause, sources, quoteCell));
+    row.append(label, element("td", step.value, "n"));
+    table.append(row, quoteRow);
   }
-  for (const id of new Set(parts.flatMap((part) => part.clauses))) {
-    const source = sources.find((item) => item.id === id);
-    const details = element("details");
-    const link = element("a", "Buka dokumen resmi" + (source.page ? ` (halaman ${source.page})` : ""));
-    link.href = source.url;
-    link.target = "_blank";
-    link.rel = "noreferrer";
-    details.append(element("summary", articleName(id)), element("div", source.text), link);
-    node.append(details);
+  return table;
+}
+
+function sheet(period, parts, sources) {
+  const old = period < "2024-01";
+  const node = element("article", "", old ? "sheet old" : "sheet");
+  node.append(element("h3", monthName(period)), element("p", old ? "Aturan sebelum 2024" : "Aturan sejak 2024", "rule"));
+  for (const part of parts.filter((part) => part.amount !== null)) {
+    node.append(part.steps.length ? worksheet(part.steps, sources) : element("p", part.text));
+  }
+  const notes = parts.filter((part) => part.amount === null);
+  if (notes.length) {
+    const explain = element("div", "", "explain");
+    for (const part of notes) {
+      const text = element("p", part.text.replace(/\b20\d\d-\d\d\b/g, monthName));
+      const boxes = element("div");
+      const cites = element("div");
+      for (const id of part.clauses) cites.append(citation(id, sources, boxes));
+      explain.append(text, cites, boxes);
+    }
+    node.append(explain);
   }
   return node;
 }
 
+function headline(parts) {
+  const amounts = parts.filter((part) => part.amount !== null);
+  if (!amounts.length) {
+    const months = [...new Set(parts.map((part) => monthName(part.period)))];
+    return "Jawaban untuk " + months.join(" dan ") + ".";
+  }
+  // Repeat the verb only where it changes: "Potong Rp1 untuk A dan Rp2 untuk B."
+  let verb = "";
+  const pieces = amounts.map((part) => {
+    const next = part.amount < 0 ? "kembalikan" : "potong";
+    const piece = `${next === verb ? "" : next + " "}${rupiah(Math.abs(part.amount))} untuk ${monthName(part.period)}`;
+    verb = next;
+    return piece;
+  });
+  const text = pieces.length > 1 ? pieces.slice(0, -1).join(", ") + " dan " + pieces.at(-1) : pieces[0];
+  return text[0].toUpperCase() + text.slice(1) + ".";
+}
+
+function readBack(cases, missing) {
+  const list = document.getElementById("read-list");
+  const rows = [];
+  const values = (field, format) =>
+    [...new Set(cases.map((item) => item[field]).filter((value) => value !== null))].map(format).join(", ");
+  const add = (label, field, format) => {
+    const text = values(field, format);
+    if (missing.includes(field)) rows.push([label, text || "Belum disebut", true]);
+    else if (text) rows.push([label, text, false]);
+  };
+  const periods = cases.filter((item) => item.year && item.month)
+    .map((item) => `${item.year}-${String(item.month).padStart(2, "0")}`);
+  const monthMissing = ["period", "month", "year"].some((field) => missing.includes(field));
+  if (periods.length || monthMissing) rows.push(["Bulan", [...new Set(periods)].map(monthName).join(", ") || "Belum disebut", monthMissing]);
+  add("Gaji sebulan", "gross", rupiah);
+  add("Iuran pensiun", "pension", rupiah);
+  // Say why pension was not asked, but only for questions about an amount.
+  const aboutAmount = missing.includes("gross") || cases.some((item) => item.gross !== null);
+  if (aboutAmount && cases.some((item) => item.pension === null) && !missing.includes("pension")
+      && periods.length && periods.every(effectiveRate)) {
+    rows.push(["Iuran pensiun", "Tidak dipakai untuk bulan ini", false]);
+  }
+  add("Status PTKP", "status", String);
+  add("Sudah dipotong Jan–Nov", "withheld", rupiah);
+  list.replaceChildren(...rows.flatMap(([label, text, flagged]) => [element("dt", label), element("dd", text, flagged ? "missing" : "")]));
+  document.getElementById("read").hidden = !rows.length;
+}
+
+function notice(title, text, flagged) {
+  const box = element("div", "", flagged ? "notice flag" : "notice");
+  box.setAttribute("role", "status");
+  const heading = element("h2", title);
+  heading.tabIndex = -1;
+  box.append(heading);
+  if (text) box.append(element("p", text));
+  return box;
+}
+
 function show(answer) {
+  readBack(answer.cases, answer.missing);
+  if (answer.status === "clarify") {
+    document.body.dataset.state = "clarify";
+    result.replaceChildren(notice("Data belum lengkap", answer.message + " Tambahkan ke pertanyaan, lalu tanyakan lagi.", true));
+    question.focus();
+    return;
+  }
   const nodes = [];
-  if (answer.message) nodes.push(element("p", answer.message));
-  for (const period of [...new Set(answer.parts.map((part) => part.period))].sort()) {
-    nodes.push(slip(period, answer.parts.filter((part) => part.period === period), answer.sources));
+  let focus;
+  if (answer.parts.length) {
+    focus = element("h2", headline(answer.parts), "summary");
+    nodes.push(focus);
+    if (answer.message) nodes.push(element("p", answer.message));
+    const sheets = element("div", "", "sheets");
+    for (const period of [...new Set(answer.parts.map((part) => part.period))].sort()) {
+      sheets.append(sheet(period, answer.parts.filter((part) => part.period === period), answer.sources));
+    }
+    nodes.push(sheets);
+  } else {
+    const box = notice("Belum ada jawaban", answer.message, false);
+    focus = box.querySelector("h2");
+    nodes.push(box);
   }
   if (answer.unanswered.length) {
     const box = element("div", "", "unanswered");
@@ -161,15 +358,26 @@ function show(answer) {
     box.append(element("strong", "Belum terjawab"), list);
     nodes.push(box);
   }
+  document.body.dataset.state = "answered";
+  document.getElementById("asked").textContent = question.value;
   result.replaceChildren(...nodes);
+  focus.tabIndex = -1;
+  focus.focus();
+}
+
+function fail(text) {
+  document.body.dataset.state = "error";
+  const box = notice("Pertanyaan tidak dapat diproses", text, true);
+  result.replaceChildren(box);
+  box.querySelector("h2").focus();
 }
 
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
-  if (send.disabled) return;
-  send.disabled = true;
+  // aria-disabled keeps focus on the button while the answer loads.
+  if (send.getAttribute("aria-disabled") === "true") return;
+  send.setAttribute("aria-disabled", "true");
   result.replaceChildren(element("p", "Mencari aturan yang berlaku. Biasanya perlu 5 sampai 15 detik."));
-  result.scrollIntoView({ block: "nearest" });
   try {
     const response = await fetch("ask", {
       method: "POST",
@@ -178,18 +386,21 @@ form.addEventListener("submit", async (event) => {
     });
     const body = await response.json();
     if (response.ok) show(body);
-    else result.replaceChildren(element("p", body.detail, "error"));
+    else fail(body.detail);
   } catch {
-    result.replaceChildren(element("p", "Jawaban tidak dapat dimuat. Periksa koneksi internet, lalu coba lagi.", "error"));
+    fail("Jawaban tidak dapat dimuat. Periksa koneksi internet, lalu coba lagi.");
   } finally {
-    send.disabled = false;
-    result.scrollIntoView();
+    send.removeAttribute("aria-disabled");
   }
 });
 
-document.querySelectorAll(".examples button").forEach((button) =>
+document.getElementById("edit").addEventListener("click", () => {
+  document.body.dataset.state = "editing";
+  question.focus();
+});
+
+start.querySelectorAll("button").forEach((button) =>
   button.addEventListener("click", () => {
-    if (send.disabled) return;
     question.value = button.textContent;
     form.requestSubmit();
   }),

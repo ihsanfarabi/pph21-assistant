@@ -20,7 +20,8 @@ _ANNUAL_BRACKETS = (
 )
 
 
-def _category(status: str) -> str:
+def category(status: str) -> str:
+    """Effective-rate category A, B or C for a PTKP status."""
     try:
         return _CATEGORIES[status]
     except KeyError:
@@ -29,7 +30,7 @@ def _category(status: str) -> str:
 
 def ptkp(status: str) -> int:
     """Annual non-taxable income (rupiah), under PMK 101/2016 Pasal 1."""
-    _category(status)
+    category(status)
     marriage, dependents = status.split("/")
     marriage_allowance = 4_500_000 if marriage == "K" else 0
     return 54_000_000 + marriage_allowance + 4_500_000 * int(dependents)
@@ -39,7 +40,7 @@ def ter_rate(gross: int, status: str) -> int:
     """Monthly effective rate in basis points, using an inclusive upper limit."""
     if type(gross) is not int or gross < 0:
         raise ValueError("Penghasilan bruto harus berupa rupiah bulat nonnegatif.")
-    for upper, rate in _TER[_category(status)]:
+    for upper, rate in _TER[category(status)]:
         if upper is None or gross <= upper:
             return rate
     raise RuntimeError("Tabel TER tidak memiliki lapisan terakhir.")

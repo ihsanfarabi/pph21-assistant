@@ -96,3 +96,21 @@ def test_invalid_question_does_not_use_up_the_limit():
 def test_web_page_is_served():
     response = TestClient(create_app(lambda _: Answer(status="clarify"))).get("/")
     assert response.status_code == 200 and "Tanya aturan PPh 21" in response.text
+
+
+def test_worksheet_and_read_data_are_sent_to_the_page():
+    from datetime import date
+
+    from pph21.answer import Case
+    from pph21.calculator import monthly_tax
+
+    tax = monthly_tax(10_000_000, 0, "K/0", date(2024, 1, 1))
+    part = Part(period="2024-01", text="Potong Rp200.000.", clauses=list(tax.clauses), amount=tax.amount, steps=list(tax.steps))
+    read = Case(year=2024, month=1, gross=10_000_000, pension=None, status="K/0", withheld=None)
+    body = post(lambda _: Answer(status="answered", parts=[part], cases=[read])).json()
+    assert body["parts"][0]["steps"][-1] == {
+        "label": "Potong bulan ini", "value": "Rp200.000", "clause": "pmk-168-2023/15",
+        "note": "10.000.000 × 2%", "kind": "total",
+    }
+    assert body["cases"][0]["gross"] == 10_000_000 and body["missing"] == []
+    assert {step["clause"] for step in body["parts"][0]["steps"]} <= {source["id"] for source in body["sources"]}

@@ -53,7 +53,8 @@ def test_negative_amount_is_a_refund():
     (rules(case(year=None)), "tahun"),
     (rules(case(month=None)), "bulan"),
     (rules(), "bulan dan tahun"),
-    (amounts(case(pension=None)), "iuran pensiun"),
+    (amounts(case(2023, 11, pension=None)), "iuran pensiun"),
+    (amounts(case(2024, 12, pension=None)), "iuran pensiun"),
     (amounts(case(gross=None)), "gaji bruto"),
     (amounts(case(status=None)), "status PTKP"),
 ])
@@ -242,3 +243,28 @@ def test_gross_pay_rule_can_cite_its_source_even_if_search_misses_it():
     model = FakeModel(rules(case(2025, 3, status=None)), statement)
     result = answer("Pertanyaan", model, lambda text, period: [], TODAY)
     assert [part.clauses for part in result.parts] == [["pmk-168-2023/8", "pmk-168-2023/15"]]
+
+
+def test_pension_is_not_asked_when_the_month_uses_the_effective_rate():
+    result = ask(amounts(case(2024, 3, 12_000_000, pension=None, status="K/1")))
+    assert result.status == "answered"
+    assert result.parts[0].amount == 360_000  # Kategori B, 3%
+
+
+def test_amount_carries_its_worksheet():
+    part = ask(amounts(case(2023, 11))).parts[0]
+    assert part.steps[-1].value == "Rp226.250"
+    assert {step.clause for step in part.steps} <= set(part.clauses)
+
+
+def test_answer_reports_what_was_read_from_the_question():
+    query = amounts(case(2024, 3, gross=None, pension=None, status="K/1"))
+    result = ask(query)
+    assert result.status == "clarify"
+    assert result.cases == query.cases
+    assert result.missing == ["gross"]
+
+
+def test_out_of_scope_answer_reports_nothing_read():
+    result = ask(Query(in_scope=False, needs_amount=False, needs_rules=False, cases=[case()]))
+    assert result.cases == [] and result.missing == []
