@@ -15,16 +15,18 @@ flowchart LR
     Q[Question] --> P[Model reads the months<br>and salary data]
     P --> C{Complete and<br>in scope?}
     C -->|No| A[Ask for what is missing,<br>or say it cannot answer]
-    C -->|Yes| T[Python calculates<br>the deduction]
+    C -->|Yes| T[Python calculates<br>each step of the deduction]
     C -->|Yes| S[Azure AI Search finds articles<br>in force that month]
     T --> W[Model writes<br>the explanation]
     S --> W
     W --> V[Python removes sentences<br>without valid support]
 ```
 
-- **The model never calculates.** Python computes every deduction from the official rate tables.
+- **The model never calculates.** Python computes every deduction from the official rate tables. The page shows each step of the calculation with the article behind it, so payroll staff can check it by hand.
 - **Articles are filtered by date before the search.** Each article has a start date, and ends when its replacement starts.
 - **Every sentence needs a source.** Python removes a sentence if its article was not found, was not in force, or does not contain the amount it mentions.
+
+It is built with Python 3.14 and FastAPI. The model is `gpt-5.4-mini` on Azure OpenAI, called through the Responses API with structured output. Azure AI Search combines keyword search with `text-embedding-3-small` vectors. The page is plain HTML and JavaScript.
 
 ## Why the date filter matters
 
@@ -71,11 +73,21 @@ The first 14 rule questions were also used to tune the assistant, so the 10 new 
 - Answers can leave out a step or condition. This caused 3 of the 4 wrong rule answers.
 - It sometimes asks for a month that is already in the question.
 - The model occasionally inserts a word from another language.
-- The demo's daily question limit restarts from zero when the app restarts.
+- The demo's daily question limit restarts from zero when the app restarts or is redeployed.
+
+## Running on Azure
+
+The live demo runs on Azure Container Apps in Southeast Asia.
+
+- The app signs in to Azure OpenAI, Azure AI Search, and the container registry with a managed identity, so it holds no API keys. Its roles are AcrPull, Cognitive Services OpenAI User, and Search Index Data Reader. It can read the index but not change it.
+- One small replica (0.25 CPU, 0.5 GiB) always runs. This keeps the in-memory question limit in place, and visitors do not wait for a cold start.
+- Application Insights traces each request. Its Log Analytics workspace accepts at most 0.1 GB a day.
+- Search runs on the free tier. At the limit of 30 questions a day, the demo costs about $11–16 a month.
+- CI runs the tests on every push and pull request. The image is built and deployed by hand.
 
 ## Run it yourself
 
-You need [uv](https://docs.astral.sh/uv/). The tests run without an Azure account:
+You need [uv](https://docs.astral.sh/uv/), which installs Python 3.14 if needed. The tests run without an Azure account:
 
 ```bash
 uv run pytest
@@ -87,6 +99,8 @@ To ask questions, you need an Azure OpenAI resource with `gpt-5.4-mini` and `tex
 AZURE_OPENAI_ENDPOINT=https://YOUR-RESOURCE.openai.azure.com/openai/v1/
 AZURE_SEARCH_ENDPOINT=https://YOUR-SERVICE.search.windows.net
 ```
+
+Your Azure account needs Cognitive Services OpenAI User on the Azure OpenAI resource. On the search service, it needs Search Service Contributor and Search Index Data Contributor, and the service must accept role-based access.
 
 Build the search index once, then start the app at <http://localhost:8000>:
 
