@@ -31,9 +31,9 @@ def test_retrieval_texts_parses_only_for_rewrite():
 
     def parse(text, today):
         assert (text, today) == ("Q", PERIOD)
-        return SimpleNamespace(search_queries=["q1", "q2"])
+        return SimpleNamespace(search_queries=["q1", "q2", "q3", "q4"])
 
-    assert retrieval_texts("Q", SimpleNamespace(parse=parse), frozenset({"rewrite"}), PERIOD) == ["Q", "q1", "q2"]
+    assert retrieval_texts("Q", SimpleNamespace(parse=parse), frozenset({"rewrite"}), PERIOD) == ["Q", "q1", "q2", "q3"]
 
 
 def test_answer_lines_preserves_the_manual_grading_block():
@@ -138,7 +138,7 @@ def test_context_details_do_not_grade_the_first_five(datasets, monkeypatch):
 
 @pytest.mark.parametrize("flags", [
     ["--judge"], ["--reps", "0"], ["--retrieval", "unknown"],
-    ["--retrieval", "rewrite"], ["--retrieval", "ayat"], ["--retrieval", "rerank"],
+    ["--retrieval", "ayat"], ["--retrieval", "rerank"],
 ])
 def test_unsupported_runs_exit_before_creating_a_report(datasets, monkeypatch, flags):
     with pytest.raises(SystemExit):

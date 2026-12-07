@@ -3,7 +3,7 @@ from datetime import date
 import pytest
 
 from pph21.clauses import load_clauses, valid_clauses
-from pph21.retrieval import Retriever, context_search
+from pph21.retrieval import Retriever, context_search, rrf
 
 IDS = [
     "pmk-168-2023/8", "pmk-168-2023/15", "pp-58-2023/2", "pmk-168-2023/1",
@@ -38,3 +38,24 @@ def test_context_search_returns_every_article_in_force():
     period = date(2024, 1, 1)
     assert context_search(["q"], period) == valid_clauses(period)
     assert context_search(["q"], None) == load_clauses()
+
+
+def test_rrf_rewards_ids_found_by_several_queries():
+    assert rrf([["a", "b"], ["b", "c"]]) == ["b", "a", "c"]
+
+
+def test_rrf_of_one_ranking_keeps_it():
+    assert rrf([IDS]) == IDS
+
+
+def test_rewrite_searches_every_text_and_fuses():
+    rankings = {"Q": IDS[:5], "PTKP": [IDS[6], IDS[6], IDS[1]]}
+    calls = []
+
+    def find(text, period, index, top):
+        calls.append(text)
+        return rankings[text][:top]
+
+    found = Retriever(find, frozenset({"rewrite"}))(["Q", "PTKP"], None)
+    assert calls == ["Q", "PTKP"]
+    assert found[0].id == IDS[1] and len(found) == 5

@@ -69,3 +69,18 @@ def test_cited_ids_are_reduced_to_the_article(monkeypatch, cited):
 def test_index_matches_valid_clauses(period):
     found = azure.search_client("pasal").search("*", filter=azure.period_filter(period), select=["id"], top=100)
     assert {doc["id"].replace("_", "/") for doc in found} == {clause.id for clause in valid_clauses(period)}
+
+
+@pytest.mark.parametrize("rewrite", [False, True])
+def test_parse_only_requests_concept_queries_for_rewrite(monkeypatch, rewrite):
+    model = azure.AzureModel(rewrite=rewrite)
+
+    def ask(instructions, question, schema, effort):
+        assert ("search_queries" in schema.model_fields) is rewrite
+        assert ("search_queries" in instructions) is rewrite
+        data = {"search_queries": ["tarif"]} if rewrite else {}
+        return schema(in_scope=True, needs_amount=False, needs_rules=True, cases=[], **data)
+
+    monkeypatch.setattr(model, "_ask", ask)
+    query = model.parse("Aturannya?", date(2026, 12, 4))
+    assert query.search_queries == (["tarif"] if rewrite else [])

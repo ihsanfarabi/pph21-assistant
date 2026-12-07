@@ -20,7 +20,7 @@ from openai import OpenAI, OpenAIError
 from opentelemetry import trace
 from pydantic import BaseModel
 
-from .answer import Draft, Query
+from .answer import Draft, PayrollQuery, Query
 from .clauses import Clause, load_clauses
 
 _tracer = trace.get_tracer(__name__)
@@ -45,6 +45,8 @@ pemerintah, bonus, THR, PNS, pensiunan, pegawai tidak tetap, serta pegawai yang 
 Jika tidak satu pun disebut, anggap pegawai tetap yang bekerja setahun penuh dan isi in_scope benar.
 - Jangan menghitung atau menebak angka.
 """
+
+_REWRITE = '- search_queries: 1–3 frasa pendek istilah pajak untuk mencari pasal, misalnya "PTKP status kawin tanggungan". Kosongkan jika in_scope salah.'
 
 _WRITE = """\
 Jawab pertanyaan staf payroll tentang PPh 21 hanya dari pasal dan fakta yang diberikan.
@@ -150,7 +152,8 @@ def build_index() -> None:
 
 
 class AzureModel:
-    def __init__(self) -> None:
+    def __init__(self, *, rewrite: bool = False) -> None:
+        self.rewrite = rewrite
         self.input_tokens = 0
         self.output_tokens = 0
 
@@ -172,7 +175,11 @@ class AzureModel:
         return response.output_parsed
 
     def parse(self, question: str, today: date) -> Query:
-        return self._ask(_PARSE.format(today=today.isoformat()), question, Query, "low")
+        instructions = _PARSE.format(today=today.isoformat())
+        if self.rewrite:
+            return self._ask(instructions + _REWRITE, question, Query, "low")
+        parsed = self._ask(instructions, question, PayrollQuery, "low")
+        return Query(**parsed.model_dump())
 
     def write(self, question: str, hits: dict[str, list[Clause]], facts: list[str]) -> Draft:
         sections = [f"Pertanyaan: {question}", "Fakta:\n" + "\n".join(facts or ["-"])]

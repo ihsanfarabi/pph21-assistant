@@ -22,7 +22,7 @@ _HERE = Path(__file__).parent
 # gpt-5.4-mini Data Zone Standard, USD per token, 4 December 2026.
 _INPUT_PRICE, _OUTPUT_PRICE = 0.90e-6, 5.40e-6
 # Enable each flag when its retriever implementation is ready for evaluation.
-_AVAILABLE_OPTIONS: frozenset[str] = frozenset()
+_AVAILABLE_OPTIONS: frozenset[str] = frozenset({"rewrite"})
 
 
 def load_questions(names: list[str], holdout: bool) -> list[dict]:
@@ -40,7 +40,7 @@ def load_questions(names: list[str], holdout: bool) -> list[dict]:
 
 def retrieval_texts(question: str, model: AzureModel, options: frozenset[str], today: date) -> list[str]:
     if "rewrite" in options:
-        return [question, *model.parse(question, today).search_queries]
+        return [question, *model.parse(question, today).search_queries[:3]]
     return [question]
 
 
@@ -182,7 +182,7 @@ def main() -> None:
     if not questions:
         parser.error("Tidak ada soal untuk mode evaluasi ini.")
 
-    model = AzureModel()
+    model = AzureModel(rewrite="rewrite" in options)
     search = (context_search if args.arm == "context"
               else Retriever(search_index, options, model.rerank if "rerank" in options else None))
 

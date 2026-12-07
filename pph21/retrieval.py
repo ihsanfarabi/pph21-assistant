@@ -14,6 +14,15 @@ def _clauses_by_id() -> dict[str, Clause]:
     return {clause.id: clause for clause in load_clauses()}
 
 
+def rrf(rankings: list[list[str]], k: int = 60) -> list[str]:
+    """Combine reciprocal ranks. Break ties by the first appearance across rankings."""
+    scores: dict[str, float] = {}
+    for ranking in rankings:
+        for rank, article in enumerate(dict.fromkeys(ranking), 1):
+            scores[article] = scores.get(article, 0.0) + 1 / (k + rank)
+    return sorted(scores, key=scores.__getitem__, reverse=True)
+
+
 class Retriever:
     def __init__(
         self, find: Find, options: frozenset[str] = frozenset(),
@@ -26,7 +35,8 @@ class Retriever:
         self.rerank = rerank
 
     def __call__(self, texts: list[str], period: date | None) -> list[Clause]:
-        ids = self.find(texts[0], period, "pasal", 5)
+        queries = texts if "rewrite" in self.options else texts[:1]
+        ids = rrf([self.find(text, period, "pasal", 5) for text in queries])[:5]
         clauses = _clauses_by_id()
         return [clauses[clause_id] for clause_id in ids]
 

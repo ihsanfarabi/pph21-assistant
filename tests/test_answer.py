@@ -279,3 +279,15 @@ def test_answer_reports_what_was_read_from_the_question():
 def test_out_of_scope_answer_reports_nothing_read():
     result = ask(Query(in_scope=False, needs_amount=False, needs_rules=False, cases=[case()]))
     assert result.cases == [] and result.missing == []
+
+
+def test_at_most_three_search_queries_follow_the_question():
+    query = rules(case()).model_copy(update={"search_queries": ["a", "b", "c", "d"]})
+    seen = []
+
+    def search(texts, period):
+        seen.append(texts)
+        return valid_clauses(period)
+
+    answer("Pertanyaan", FakeModel(query), search, TODAY)
+    assert seen == [["Pertanyaan", "a", "b", "c"]]

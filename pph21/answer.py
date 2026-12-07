@@ -28,11 +28,15 @@ class Case(BaseModel):
     )
 
 
-class Query(BaseModel):
+class PayrollQuery(BaseModel):
     in_scope: bool
     needs_amount: bool
     needs_rules: bool
     cases: list[Case]
+
+
+class Query(PayrollQuery):
+    search_queries: list[str] = Field(default_factory=list, description="1–3 frasa konsep pajak untuk mencari pasal.")
 
 
 class Statement(BaseModel):
@@ -183,11 +187,12 @@ def _fact_sources(period: date, case: Case) -> set[str]:
 
 
 def _explain(
-    question: str, model: Model, search: Search, periods: dict[date, Case], facts: dict[str, list[str]],
+    question: str, search_queries: list[str], model: Model, search: Search,
+    periods: dict[date, Case], facts: dict[str, list[str]],
 ) -> tuple[list[Part], list[str]]:
     hits = {}
     for period, case in periods.items():
-        found = search([question], period)
+        found = search([question, *search_queries[:3]], period)
         sources = _fact_sources(period, case)
         hits[period.strftime("%Y-%m")] = found + [
             clause for clause in valid_clauses(period) if clause.id in sources and clause not in found
@@ -279,7 +284,7 @@ def _answer(question: str, query: Query, model: Model, search: Search, today: da
 
     unanswered = []
     if query.needs_rules:
-        explanations, unanswered = _explain(question, model, search, periods, facts)
+        explanations, unanswered = _explain(question, query.search_queries, model, search, periods, facts)
         parts.extend(explanations)
     if parts:
         return Answer(status="answered", parts=parts, unanswered=unanswered)

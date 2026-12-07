@@ -15,6 +15,6 @@ from .api import create_app  # noqa: E402
 from .retrieval import Retriever  # noqa: E402
 
 RETRIEVAL: frozenset[str] = frozenset()
-_model = azure.AzureModel()
+_model = azure.AzureModel(rewrite="rewrite" in RETRIEVAL)
 search = Retriever(azure.search_index, RETRIEVAL, _model.rerank if "rerank" in RETRIEVAL else None)
 app = create_app(lambda question: answer(question, _model, search, date.today()))
