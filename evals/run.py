@@ -16,6 +16,8 @@ from pph21.answer import Answer, Search, answer
 from pph21.azure import AzureModel, search_index
 from pph21.retrieval import Retriever, context_search
 
+from .check_judge import cited_texts, require_calibrated
+from .judge import JUDGE_MODEL, judge_answer, live_judge
 from .score import missing_clauses, passed
 
 _HERE = Path(__file__).parent
@@ -116,6 +118,11 @@ def _summary(results: list[dict], arm: str, retrieval_only: bool = False) -> lis
         f"| Biaya {label} rata-rata per pertanyaan | ${sum(costs) / len(costs):.6f} | Dicatat |",
         f"| Latensi {label} p95 | {seconds[math.ceil(0.95 * len(seconds)) - 1]:.1f} detik | Dicatat |",
     ]
+    judge_costs = [result["judge_cost"] for result in results if "judge_cost" in result]
+    if judge_costs:
+        total = sum(judge_costs)
+        rows.append(f"| Biaya judge ({len(judge_costs)} penilaian) | ${total:.6f} total, "
+                    f"${total / len(results):.6f} per pertanyaan | Dicatat |")
     return rows
 
 
@@ -140,7 +147,11 @@ def _details(result: dict) -> list[str]:
         lines += [f"**Pasal wajib yang hilang dari pencarian:** {', '.join(result['missing'])}.", ""]
     if reply is not None:
         grades = {True: "Otomatis: lulus", False: "Otomatis: **gagal**", None: "- [ ] benar dan didukung kutipan"}
-        lines += [grades[result["passed"]], ""]
+        if result["judge_reason"] is not None:
+            grade = "lulus" if result["passed"] else "**gagal**"
+            lines += [f"Judge: {grade}. {result['judge_reason']}", ""]
+        else:
+            lines += [grades[result["passed"]], ""]
     return lines
 
 
@@ -156,8 +167,8 @@ def main() -> None:
     parser.add_argument("--judge", action="store_true")
     parser.add_argument("--holdout", action="store_true")
     args = parser.parse_args()
-    if args.judge:
-        raise SystemExit("Judge belum tersedia.")
+    if args.judge and args.retrieval_only:
+        parser.error("--judge memerlukan evaluasi jawaban lengkap.")
     if args.reps < 1:
         parser.error("--reps harus minimal 1.")
     if not args.name or Path(args.name).name != args.name:
@@ -176,6 +187,12 @@ def main() -> None:
     if path.exists(follow_symlinks=False):
         raise FileExistsError(f"Laporan sudah ada: {path}")
 
+    judge = None
+    if args.judge:
+        require_calibrated()
+        judge = live_judge()
+        if judge is None:
+            parser.error("Atur OPENROUTER_API_KEY untuk menggunakan judge.")
     questions = load_questions(args.questions, args.holdout)
     if args.retrieval_only:
         questions = [question for question in questions if question["clauses"]]
@@ -199,6 +216,14 @@ def main() -> None:
     ]
     results = [_run(question, model, find, rep=rep, options=options, retrieval_only=args.retrieval_only,
                     arm=args.arm) for question in questions for rep in range(1, args.reps + 1)]
+    if judge is not None:
+        header.insert(-1, f"- Judge: {JUDGE_MODEL}")
+        for result in results:
+            if result["passed"] is None:
+                question = result["question"]
+                response = "\n".join(answer_lines(result["answer"]))
+                verdict = judge_answer(judge, question["question"], question["answer"], response, cited_texts(response))
+                result.update(passed=verdict.passed, judge_reason=verdict.reason, judge_cost=verdict.cost)
     summary = _summary(results, args.arm, args.retrieval_only)
     details = [line for result in results for line in _details(result)]
     # A hard link publishes the complete file only if this report name is still free.
