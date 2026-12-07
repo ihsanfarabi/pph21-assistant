@@ -58,11 +58,11 @@
 
 - id: uji-08
   kind: rule
-  question: Suami karyawati kami tidak berpenghasilan. Pada awal 2025 mereka menanggung sepenuhnya dua anak. Untuk slip Februari 2025, surat apa yang diperlukan agar tanggungannya diakui, dan tabel tarif bulanan mana yang berlaku jika suratnya ada?
+  question: Pegawai tetap kami mendapat imbalan dengan jumlah yang sama setiap bulan sebagai panitia lokakarya yang diadakan perusahaan kami sendiri. Pada Februari 2025, apakah imbalan itu masuk penghasilan pegawai tetap atau dipotong tersendiri sebagai imbalan peserta kegiatan?
   periods: ['2025-02']
   clauses:
-    '2025-02': [pmk-168-2023/9, pp-58-2023/2]
-  answer: Karyawati harus dapat menunjukkan keterangan tertulis dari pemerintah daerah setempat, paling rendah tingkat kecamatan, bahwa suaminya tidak berpenghasilan. Dengan surat tersebut PTKP mencakup dirinya, status kawin, dan dua tanggungan. Status K/2 masuk kategori B.
+    '2025-02': [pmk-168-2023/1, pmk-168-2023/5]
+  answer: Masukkan imbalan itu ke penghasilan pegawai tetap. Imbalan kegiatan yang diselenggarakan pemberi kerja termasuk penghasilan pegawainya. Definisi peserta kegiatan mengecualikan imbalan yang diterima pegawai tetap dari pemberi kerjanya sendiri.
 
 - id: uji-09
   kind: rule
@@ -114,11 +114,11 @@
 
 - id: uji-15
   kind: rule
-  question: Untuk gaji Desember 2025, pegawai tetap menyetor iuran terkait gajinya lewat pemberi kerja ke dana pensiun yang sudah mendapat izin OJK. Apakah izin itu cukup agar iuran pegawai boleh menjadi pengurang?
-  periods: ['2025-12']
+  question: Perusahaan membayar gaji tetap dua kali sebulan, separuh pada tanggal 10 dan sisanya tanggal 25. Untuk Mei 2025, apakah rentang penghasilan di tabel tarif bulanan ditentukan dari tiap transfer atau dari jumlah gaji bruto selama Mei?
+  periods: ['2025-05']
   clauses:
-    '2025-12': [pmk-168-2023/10]
-  answer: Ya. Iuran yang terkait dengan gaji dan dibayar pegawai melalui pemberi kerja boleh dikurangkan bila dana pensiun mendapat izin OJK. Pengesahan pendirian oleh Menteri merupakan dasar alternatif.
+    '2025-05': [pp-58-2023/2]
+  answer: Jumlahkan gaji bruto dari kedua pembayaran selama Mei, lalu gunakan jumlah itu untuk memilih rentang pada tabel kategori pegawai. Dasar tarif efektif bulanan mencakup penghasilan yang diterima dalam satu masa pajak meskipun perusahaan membayarnya dalam dua transfer.
 
 - id: uji-16
   kind: comparison
