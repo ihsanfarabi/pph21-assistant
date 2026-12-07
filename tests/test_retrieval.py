@@ -59,3 +59,14 @@ def test_rewrite_searches_every_text_and_fuses():
     found = Retriever(find, frozenset({"rewrite"}))(["Q", "PTKP"], None)
     assert calls == ["Q", "PTKP"]
     assert found[0].id == IDS[1] and len(found) == 5
+
+
+@pytest.mark.parametrize("ranking", [
+    [IDS[0], IDS[0], IDS[1], IDS[0], IDS[2], IDS[3], IDS[3], IDS[4], IDS[5]],
+    [IDS[0]] * 20 + IDS[1:],
+])
+def test_ayat_hits_collapse_to_distinct_articles(ranking):
+    find, calls = recording_find(ranking)
+    found = Retriever(find, frozenset({"ayat"}))(["Q"], None)
+    assert [clause.id for clause in found] == IDS[:5]
+    assert calls[0][2:] == ("ayat", 20)

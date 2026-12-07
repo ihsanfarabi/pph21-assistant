@@ -12,6 +12,7 @@ from azure.search.documents.indexes.models import (
     HnswAlgorithmConfiguration,
     SearchField,
     SearchIndex,
+    SimpleField,
     VectorSearch,
     VectorSearchProfile,
 )
@@ -21,7 +22,7 @@ from opentelemetry import trace
 from pydantic import BaseModel
 
 from .answer import Draft, PayrollQuery, Query
-from .clauses import Clause, load_clauses
+from .clauses import Clause, load_clauses, split_ayat
 
 _tracer = trace.get_tracer(__name__)
 _INDEX = "pasal"
@@ -107,18 +108,21 @@ def search_index(text: str, period: date | None, index: str = _INDEX, top: int =
     with _tracer.start_as_current_span("search articles") as span:
         found = search_client(index).search(
             text,
-            vector_queries=[VectorizedQuery(vector=_embed([text])[0], k_nearest_neighbors=50, fields="vector")],
+            vector_queries=[VectorizedQuery(vector=_embed([text])[0], k_nearest_neighbors=max(50, top), fields="vector")],
             filter=period_filter(period) if period else None,
-            select=["id"],
+            select=["article" if index == "ayat" else "id"],
             top=top,
         )
-        clauses = _clauses_by_key()
-        ids = [clauses[doc["id"]].id for doc in found]
+        if index == "ayat":
+            ids = [doc["article"] for doc in found]
+        else:
+            clauses = _clauses_by_key()
+            ids = [clauses[doc["id"]].id for doc in found]
         span.set_attributes({"period": str(period), "articles": ids})
         return ids
 
 
-def build_index() -> None:
+def _build_index(index: str, clauses: list[Clause]) -> None:
     fields = [
         SearchField(name="id", type="Edm.String", key=True),
         SearchField(name="text", type="Edm.String", searchable=True, analyzer_name="id.microsoft"),
@@ -127,28 +131,43 @@ def build_index() -> None:
         SearchField(name="valid_from", type="Edm.DateTimeOffset", filterable=True),
         SearchField(name="valid_to", type="Edm.DateTimeOffset", filterable=True),
     ]
+    if index == "ayat":
+        fields.append(SimpleField(name="article", type="Edm.String"))
     vector_search = VectorSearch(
         algorithms=[HnswAlgorithmConfiguration(name="hnsw")],
         profiles=[VectorSearchProfile(name="default", algorithm_configuration_name="hnsw")],
     )
     SearchIndexClient(os.environ["AZURE_SEARCH_ENDPOINT"], _credential()).create_or_update_index(
-        SearchIndex(name=_INDEX, fields=fields, vector_search=vector_search)
+        SearchIndex(name=index, fields=fields, vector_search=vector_search)
     )
-    clauses = load_clauses()
-    documents = [
-        {
-            "id": _key(clause.id),
-            "text": clause.text,
-            "vector": vector,
-            "valid_from": f"{clause.valid_from.isoformat()}T00:00:00Z",
-            "valid_to": f"{clause.valid_to.isoformat()}T00:00:00Z" if clause.valid_to else None,
-        }
-        for clause, vector in zip(clauses, _embed([clause.text for clause in clauses]), strict=True)
-    ]
-    failed = [result.key for result in search_client().upload_documents(documents) if not result.succeeded]
+    documents = []
+    for clause in clauses:
+        key = _key(clause.id)
+        chunks = split_ayat(clause) if index == "ayat" else [clause.text]
+        for n, chunk in enumerate(chunks, 1):
+            doc = {
+                "id": key,
+                "text": chunk,
+                "valid_from": f"{clause.valid_from.isoformat()}T00:00:00Z",
+                "valid_to": f"{clause.valid_to.isoformat()}T00:00:00Z" if clause.valid_to else None,
+            }
+            if index == "ayat":
+                doc.update(id=f"{key}-{n}", article=clause.id)
+            documents.append(doc)
+
+    vectors = _embed([doc["text"] for doc in documents])
+    for doc, vector in zip(documents, vectors, strict=True):
+        doc["vector"] = vector
+    failed = [result.key for result in search_client(index).upload_documents(documents) if not result.succeeded]
     if failed:
-        raise RuntimeError(f"Pasal gagal diindeks: {', '.join(failed)}")
-    print(f"{len(documents)} pasal diindeks.")
+        raise RuntimeError(f"Dokumen gagal diindeks di {index}: {', '.join(failed)}")
+    print(f"{len(documents)} {index} diindeks.")
+
+
+def build_index() -> None:
+    clauses = load_clauses()
+    for index in ("pasal", "ayat"):
+        _build_index(index, clauses)
 
 
 class AzureModel:

@@ -34,9 +34,20 @@ class Retriever:
         self.options = options
         self.rerank = rerank
 
+    def _ranking(self, text: str, period: date | None, depth: int) -> list[str]:
+        if "ayat" not in self.options:
+            return self.find(text, period, "pasal", depth)
+        top = depth * 4
+        while True:
+            hits = self.find(text, period, "ayat", top)
+            articles = list(dict.fromkeys(hits))
+            if len(articles) >= depth or len(hits) < top or top == 1000:
+                return articles[:depth]
+            top = min(top * 2, 1000)
+
     def __call__(self, texts: list[str], period: date | None) -> list[Clause]:
         queries = texts if "rewrite" in self.options else texts[:1]
-        ids = rrf([self.find(text, period, "pasal", 5) for text in queries])[:5]
+        ids = rrf([self._ranking(text, period, 5) for text in queries])[:5]
         clauses = _clauses_by_id()
         return [clauses[clause_id] for clause_id in ids]
 

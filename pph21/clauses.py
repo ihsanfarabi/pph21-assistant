@@ -9,6 +9,7 @@ import yaml
 
 _DATA = Path(__file__).parent / "data"
 _ARTICLE_HEADING = re.compile(r"^## Pasal (\d+)[ \t]*$", re.MULTILINE)
+_AYAT = re.compile(r"^\(\d+\)\s", re.MULTILINE)
 _PAGE = re.compile(r"^<!-- halaman (\d+) -->")
 
 
@@ -52,6 +53,13 @@ def load_clauses() -> list[Clause]:
                 valid_to=end_dates.get(source_id),
             ))
     return clauses
+
+
+def split_ayat(clause: Clause) -> list[str]:
+    """Keep the introduction with the first numbered paragraph."""
+    markers = [match.start() for match in _AYAT.finditer(clause.text)]
+    bounds = [0, *markers[1:], len(clause.text)]
+    return [f"Pasal {clause.article}\n{clause.text[start:end]}" for start, end in zip(bounds, bounds[1:])]
 
 
 def valid_clauses(period: date) -> list[Clause]:

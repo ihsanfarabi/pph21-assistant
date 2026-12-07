@@ -138,7 +138,7 @@ def test_context_details_do_not_grade_the_first_five(datasets, monkeypatch):
 
 @pytest.mark.parametrize("flags", [
     ["--judge", "--retrieval-only"], ["--reps", "0"], ["--retrieval", "unknown"],
-    ["--retrieval", "ayat"], ["--retrieval", "rerank"],
+    ["--retrieval", "rerank"],
 ])
 def test_unsupported_runs_exit_before_creating_a_report(datasets, monkeypatch, flags):
     with pytest.raises(SystemExit):

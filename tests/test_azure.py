@@ -84,3 +84,12 @@ def test_parse_only_requests_concept_queries_for_rewrite(monkeypatch, rewrite):
     monkeypatch.setattr(model, "_ask", ask)
     query = model.parse("Aturannya?", date(2026, 12, 4))
     assert query.search_queries == (["tarif"] if rewrite else [])
+
+
+def test_ayat_search_returns_parent_ids_in_hit_order(monkeypatch):
+    client = Mock()
+    client.search.return_value = [{"article": "a/1"}, {"article": "a/1"}, {"article": "b/2"}]
+    monkeypatch.setattr(azure, "search_client", lambda index: client)
+    monkeypatch.setattr(azure, "_embed", lambda texts: [[1.0]])
+    assert azure.search_index("Q", None, "ayat", 20) == ["a/1", "a/1", "b/2"]
+    assert client.search.call_args.kwargs["select"] == ["article"]
