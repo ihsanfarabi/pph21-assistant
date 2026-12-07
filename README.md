@@ -62,9 +62,28 @@ The targets were set before the search code was written. The historical results 
 | Average cost per question | $0.006 | Recorded |
 | 95th percentile response time | 13.8 seconds | Recorded |
 
-Both sets now count as development data. The zakat fix used one of the 10 follow-up questions. A separate set of 20 questions was reserved before retrieval tuning. Claude, an AI model that also helped build this project, graded the rule answers against written reference answers and the cited articles. No person has reviewed the grades. An answer fails if a missing step or condition could lead to a wrong deduction.
+Both sets now count as development data. The zakat fix used one of the 10 follow-up questions. A separate set of 20 questions was reserved before retrieval tuning. Claude, an AI model that also helped build this project, graded the rule answers against written reference answers and the cited articles. An answer fails if a missing step or condition could lead to a wrong deduction.
 
 [Questions and reference answers](evals/questions.yaml) · [Follow-up development questions](evals/new_questions.yaml) · [Full report](evals/runs/akhir-tahap-2.md)
+
+### Current development results
+
+The app ran three times on each of the 40 development questions. The table counts each response. The same question can contribute up to three passes or failures. [Development RAG report](evals/runs/dev-rag.md)
+
+| Measure | Original-question RAG | Target |
+| --- | ---: | ---: |
+| Correct and supported rule answers | 59/72 (81.9%) | ≥ 90% |
+| All required articles in the top five | 60/72 (83.3%) | ≥ 90% |
+| Deductions correct to the rupiah | 27/27 | 100% |
+| Correctly asks for details or declines | 21/21 | 100% |
+| Mean answer cost per question, excluding embeddings | $0.006831 | Recorded |
+| Answer latency, p95 | 11.4 s | Recorded |
+
+The judge graded 69 rule answers for $0.110857 in total. On all three attempts at `baru-04`, the app asked for clarification. The evaluator counted these as failures on a question that had enough information to answer.
+
+### Judge calibration
+
+A human reviewer graded 20 archived answers in a shuffled form with the original grades hidden. The reviewer accepted 12 and rejected 8. On one pass over these 20 answers, the OpenRouter judge (`qwen/qwen3.8-flash`) agreed on 18 (90%), meeting the 18/20 threshold on the first rubric. It accepted two answers the reviewer rejected for missing steps in the 2023 calculation. The calibration cost $0.02764 in total. [Human labels](evals/labels.csv) · [Calibration report](evals/runs/judge-1.md)
 
 ### Retrieval experiments
 
