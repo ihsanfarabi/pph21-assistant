@@ -222,7 +222,8 @@ def main() -> None:
             if result["passed"] is None:
                 question = result["question"]
                 response = "\n".join(answer_lines(result["answer"]))
-                verdict = judge_answer(judge, question["question"], question["answer"], response, cited_texts(response))
+                cited = cited_texts(clause_id for part in result["answer"].parts for clause_id in part.clauses)
+                verdict = judge_answer(judge, question["question"], question["answer"], response, cited)
                 result.update(passed=verdict.passed, judge_reason=verdict.reason, judge_cost=verdict.cost)
     summary = _summary(results, args.arm, args.retrieval_only)
     details = [line for result in results for line in _details(result)]

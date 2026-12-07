@@ -55,7 +55,9 @@ def test_form_is_blind_mixed_and_reproducible(tmp_path):
     assert path.read_bytes() == original
 
 
-def test_cited_ids_are_read_from_backticks():
-    assert cited_ids("- 2024-07: Tidak. `pmk-168-2023/15, pp-58-2023/2`\n"
-                     "- 2023-07: Ya. `pmk-252-2008/10`") == [
-                         "pmk-168-2023/15", "pp-58-2023/2", "pmk-252-2008/10"]
+def test_cited_ids_come_from_the_citation_at_the_end_of_each_answer_part():
+    answer = ("**Jawaban aplikasi** (answered): `catatan`\n\n"
+              "- 2024-07: Gunakan `TER`.\nLihat tabel. `pmk-168-2023/15, pp-58-2023/2`\n"
+              "- 2023-07: Ya. `pmk-252-2008/10`\n"
+              "- Belum terjawab: `pmk-168-2023/8`")
+    assert cited_ids(answer) == ["pmk-168-2023/15", "pp-58-2023/2", "pmk-252-2008/10"]

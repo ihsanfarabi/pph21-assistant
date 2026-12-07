@@ -50,8 +50,14 @@ def parse_report(text: str) -> dict[str, dict]:
 
 
 def cited_ids(answer: str) -> list[str]:
-    return [part.strip() for group in re.findall(r"`([^`\n]*)`", answer)
-            for part in group.split(",") if part.strip()]
+    ids = []
+    parts = re.split(r"(?=^- (?:\d{4}-\d{2}|Belum terjawab): )", answer, flags=re.MULTILINE)
+    for part in parts[1:]:
+        if part.startswith("- Belum terjawab: "):
+            continue
+        if citation := re.search(r" `([^`\n]*)`\s*\Z", part):
+            ids.extend(value.strip() for value in citation[1].split(",") if value.strip())
+    return ids
 
 
 def form_rows() -> list[dict[str, str]]:

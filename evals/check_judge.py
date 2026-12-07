@@ -5,6 +5,7 @@ import csv
 import hashlib
 import json
 import re
+from collections.abc import Iterable
 from functools import cache
 from pathlib import Path
 
@@ -26,9 +27,9 @@ def _articles() -> dict[str, str]:
     return {clause.id: clause.text for clause in load_clauses()}
 
 
-def cited_texts(answer: str) -> dict[str, str]:
+def cited_texts(clause_ids: Iterable[str]) -> dict[str, str]:
     articles = _articles()
-    return {qid: articles[qid] for qid in cited_ids(answer)}
+    return {clause_id: articles[clause_id] for clause_id in clause_ids}
 
 
 def agreement(rows: list[dict], verdicts: list[Verdict]) -> int:
@@ -70,7 +71,7 @@ def _calibration_data() -> tuple[list[dict], list[dict]]:
         ordered.append(row)
         materials.append({
             "question": questions[row["id"]], "reference": row["reference"], "answer": row["answer"],
-            "cited": cited_texts(row["answer"]),
+            "cited": cited_texts(cited_ids(row["answer"])),
         })
     return ordered, materials
 

@@ -19,13 +19,15 @@ def test_judged_run_scores_only_rule_answers_and_reports_cost(tmp_path, monkeypa
 
     def judge(client_arg, question, reference, answer, cited):
         assert client_arg is client and reference == rule["answer"]
-        assert article in answer and cited[article]
+        assert "`TER`" in answer and "`pp-58-2023/2`" in answer
+        assert set(cited) == {article} and cited[article]
         calls.append(question)
         return Verdict(False, "Syarat terlewat.", 0.004)
 
     def answer(question, *args):
         if question == rule["question"]:
-            return Answer(status="answered", parts=[Part(period="2024-01", text="Jawab.", clauses=[article])])
+            return Answer(status="answered", parts=[Part(period="2024-01", text="Gunakan `TER`.", clauses=[article])],
+                          unanswered=["Bagaimana dengan `pp-58-2023/2`?"])
         return Answer(status="clarify")
 
     monkeypatch.setattr(run, "require_calibrated", lambda: calls.append("calibrated"))
