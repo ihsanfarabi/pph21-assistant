@@ -8,6 +8,7 @@ import math
 import time
 from datetime import date
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 import yaml
 
@@ -26,8 +27,12 @@ _AVAILABLE_OPTIONS: frozenset[str] = frozenset()
 
 def load_questions(names: list[str], holdout: bool) -> list[dict]:
     paths = [_HERE / name for name in names]
-    has_holdout = any(path.name == "holdout_questions.yaml" or path.resolve().name == "holdout_questions.yaml"
-                      for path in paths)
+    holdout_path = _HERE / "holdout_questions.yaml"
+    has_holdout = any(
+        path.name == holdout_path.name or path.resolve().name == holdout_path.name
+        or (holdout_path.exists() and path.exists() and path.samefile(holdout_path))
+        for path in paths
+    )
     if has_holdout != holdout:
         raise SystemExit("Gunakan --holdout bersama holdout_questions.yaml.")
     return [question for path in paths for question in yaml.safe_load(path.read_text(encoding="utf-8"))]
@@ -165,6 +170,12 @@ def main() -> None:
     if unavailable := options - _AVAILABLE_OPTIONS:
         parser.error(f"Opsi retrieval belum tersedia: {', '.join(sorted(unavailable))}.")
 
+    name = f"uji-{args.name}" if args.holdout else args.name
+    path = _HERE / "runs" / f"{name}.md"
+    path.parent.mkdir(exist_ok=True)
+    if path.exists(follow_symlinks=False):
+        raise FileExistsError(f"Laporan sudah ada: {path}")
+
     questions = load_questions(args.questions, args.holdout)
     if args.retrieval_only:
         questions = [question for question in questions if question["clauses"]]
@@ -178,23 +189,23 @@ def main() -> None:
     def find(texts, period):
         return search(texts, None if args.no_date_filter else period)
 
-    name = f"uji-{args.name}" if args.holdout else args.name
-    path = _HERE / "runs" / f"{name}.md"
-    path.parent.mkdir(exist_ok=True)
-    with path.open("x", encoding="utf-8") as report:
-        report.write("\n".join([
-            f"# Evaluasi: {name}", "", date.today().isoformat(), "",
-            f"- arm: {args.arm}", f"- retrieval: {args.retrieval}", f"- reps: {args.reps}",
-            f"- berkas soal: {', '.join(args.questions)} ({len(questions)} soal)",
-            f"- filter masa pajak: {'nonaktif' if args.no_date_filter else 'aktif'}",
-            f"- mode: {'pencarian saja' if args.retrieval_only else 'jawaban lengkap'}",
-            "- Biaya mencakup token model. Biaya embedding tidak dihitung.", "", "",
-        ]))
-        results = [_run(question, model, find, rep=rep, options=options, retrieval_only=args.retrieval_only,
-                        arm=args.arm) for question in questions for rep in range(1, args.reps + 1)]
-        summary = _summary(results, args.arm, args.retrieval_only)
-        details = [line for result in results for line in _details(result)]
-        report.write("\n".join([*summary, "", *details]))
+    header = [
+        f"# Evaluasi: {name}", "", date.today().isoformat(), "",
+        f"- arm: {args.arm}", f"- retrieval: {args.retrieval}", f"- reps: {args.reps}",
+        f"- berkas soal: {', '.join(args.questions)} ({len(questions)} soal)",
+        f"- filter masa pajak: {'nonaktif' if args.no_date_filter else 'aktif'}",
+        f"- mode: {'pencarian saja' if args.retrieval_only else 'jawaban lengkap'}",
+        "- Biaya mencakup token model. Biaya embedding tidak dihitung.", "",
+    ]
+    results = [_run(question, model, find, rep=rep, options=options, retrieval_only=args.retrieval_only,
+                    arm=args.arm) for question in questions for rep in range(1, args.reps + 1)]
+    summary = _summary(results, args.arm, args.retrieval_only)
+    details = [line for result in results for line in _details(result)]
+    # A hard link publishes the complete file only if this report name is still free.
+    with NamedTemporaryFile("w", encoding="utf-8", dir=path.parent) as report:
+        report.write("\n".join([*header, *summary, "", *details]))
+        report.flush()
+        path.hardlink_to(report.name)
     print("\n".join(summary))
     for result in results:
         if result["passed"] is False or result["missing"]:

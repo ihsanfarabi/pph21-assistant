@@ -170,3 +170,51 @@ def test_search_and_answer_costs_use_separate_token_deltas(monkeypatch):
     assert result["cost"] == pytest.approx(2000 * run._OUTPUT_PRICE)
     assert result["search_cost"] == pytest.approx(1000 * run._INPUT_PRICE)
     assert result["rep"] == 2 and result["judge_reason"] is None
+
+
+def test_holdout_name_requires_the_flag_even_if_the_file_is_missing(tmp_path, monkeypatch):
+    monkeypatch.setattr(run, "_HERE", tmp_path)
+    with pytest.raises(SystemExit, match="--holdout"):
+        load_questions(["holdout_questions.yaml"], holdout=False)
+
+
+@pytest.mark.parametrize("alias_name", ["HOLDOUT_QUESTIONS.YAML", "other.yaml"])
+def test_holdout_guard_recognizes_file_identity(tmp_path, monkeypatch, alias_name):
+    monkeypatch.setattr(run, "_HERE", tmp_path)
+    source = tmp_path / "holdout_questions.yaml"
+    source.write_text(yaml.safe_dump([RULE]))
+    alias = tmp_path / alias_name
+    if not alias.exists():
+        alias.hardlink_to(source)
+    with pytest.raises(SystemExit, match="--holdout"):
+        load_questions([alias_name], holdout=False)
+    assert load_questions([alias_name], holdout=True) == [RULE]
+
+
+def test_failed_retrieval_leaves_the_report_name_available_for_retry(datasets, monkeypatch):
+    def unavailable(*args):
+        raise ConnectionError("offline")
+
+    monkeypatch.setattr(run, "search_index", unavailable)
+    args = ["retry", "--questions", "rules.yaml", "--retrieval-only"]
+    with pytest.raises(ConnectionError, match="offline"):
+        call_cli(monkeypatch, *args)
+    assert not (datasets / "retry.md").exists()
+    monkeypatch.setattr(run, "search_index", lambda *args: [ARTICLE])
+    call_cli(monkeypatch, *args)
+    assert "1 dari 1 (100%)" in (datasets / "retry.md").read_text()
+
+
+def test_another_run_can_publish_first_without_losing_its_report(datasets, monkeypatch):
+    path = datasets / "race.md"
+
+    def search(*args):
+        with path.open("x") as other:
+            other.write("Manually graded")
+        return [ARTICLE]
+
+    monkeypatch.setattr(run, "search_index", search)
+    with pytest.raises(FileExistsError):
+        call_cli(monkeypatch, "race", "--questions", "rules.yaml", "--retrieval-only")
+    assert path.read_text() == "Manually graded"
+    assert list(datasets.iterdir()) == [path]
