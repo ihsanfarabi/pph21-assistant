@@ -1,6 +1,7 @@
 import os
 from datetime import date
 from types import SimpleNamespace
+from unittest.mock import Mock
 
 import pytest
 from openai import OpenAIError
@@ -14,6 +15,25 @@ def test_period_filter_has_an_exclusive_end():
     assert azure.period_filter(date(2024, 1, 1)) == (
         "valid_from le 2024-01-01T00:00:00Z and (valid_to eq null or valid_to gt 2024-01-01T00:00:00Z)"
     )
+
+
+@pytest.mark.parametrize("period", [date(2024, 1, 1), None])
+def test_search_index_returns_ranked_article_ids(monkeypatch, period):
+    client = Mock()
+    client.search.return_value = [{"id": "pp-58-2023_2"}, {"id": "pmk-168-2023_15"}, {"id": "pp-58-2023_2"}]
+    get_client = Mock(return_value=client)
+    monkeypatch.setattr(azure, "search_client", get_client)
+    monkeypatch.setattr(azure, "_embed", lambda texts: [[1.0]])
+
+    assert azure.search_index("Pertanyaan", period, "pasal-test", 3) == [
+        "pp-58-2023/2", "pmk-168-2023/15", "pp-58-2023/2",
+    ]
+    get_client.assert_called_once_with("pasal-test")
+    args, kwargs = client.search.call_args
+    assert args == ("Pertanyaan",)
+    assert kwargs["select"] == ["id"]
+    assert kwargs["top"] == 3
+    assert kwargs["filter"] == (azure.period_filter(period) if period else None)
 
 
 def fake_openai(monkeypatch, parsed):
@@ -47,5 +67,5 @@ def test_cited_ids_are_reduced_to_the_article(monkeypatch, cited):
 @pytest.mark.skipif("AZURE_SEARCH_ENDPOINT" not in os.environ, reason="Azure belum diatur")
 @pytest.mark.parametrize("period", [date(2023, 12, 1), date(2024, 1, 1)])
 def test_index_matches_valid_clauses(period):
-    found = azure.search_client().search("*", filter=azure.period_filter(period), select=["id"], top=100)
+    found = azure.search_client("pasal").search("*", filter=azure.period_filter(period), select=["id"], top=100)
     assert {doc["id"].replace("_", "/") for doc in found} == {clause.id for clause in valid_clauses(period)}

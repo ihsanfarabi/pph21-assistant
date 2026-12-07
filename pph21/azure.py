@@ -76,9 +76,9 @@ def openai_client() -> OpenAI:
 
 
 @cache
-def search_client() -> SearchClient:
+def search_client(index: str = _INDEX) -> SearchClient:
     # Both timeouts default to 300 seconds, far longer than anyone waits for an answer.
-    return SearchClient(os.environ["AZURE_SEARCH_ENDPOINT"], _INDEX, _credential(), connection_timeout=5, read_timeout=10)
+    return SearchClient(os.environ["AZURE_SEARCH_ENDPOINT"], index, _credential(), connection_timeout=5, read_timeout=10)
 
 
 def _embed(texts: list[str]) -> list[list[float]]:
@@ -100,19 +100,20 @@ def period_filter(period: date) -> str:
     return f"valid_from le {start} and (valid_to eq null or valid_to gt {start})"
 
 
-def search(text: str, period: date | None) -> list[Clause]:
-    """Return the five best articles. Without a period, include superseded ones."""
+def search_index(text: str, period: date | None, index: str = _INDEX, top: int = 5) -> list[str]:
+    """Return article IDs in search order. Without a period, include superseded articles."""
     with _tracer.start_as_current_span("search articles") as span:
-        found = search_client().search(
+        found = search_client(index).search(
             text,
             vector_queries=[VectorizedQuery(vector=_embed([text])[0], k_nearest_neighbors=50, fields="vector")],
             filter=period_filter(period) if period else None,
             select=["id"],
-            top=5,
+            top=top,
         )
-        clauses = [_clauses_by_key()[doc["id"]] for doc in found]
-        span.set_attributes({"period": str(period), "articles": [clause.id for clause in clauses]})
-        return clauses
+        clauses = _clauses_by_key()
+        ids = [clauses[doc["id"]].id for doc in found]
+        span.set_attributes({"period": str(period), "articles": ids})
+        return ids
 
 
 def build_index() -> None:

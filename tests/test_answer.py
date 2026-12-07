@@ -43,6 +43,17 @@ def test_main_example():
     assert "Rp226.250" in result.parts[0].text
 
 
+def test_search_receives_the_question_first():
+    seen = []
+
+    def search(texts, period):
+        seen.append(texts)
+        return valid_clauses(period)
+
+    answer("Pertanyaan", FakeModel(rules(case())), search, TODAY)
+    assert seen == [["Pertanyaan"]]
+
+
 def test_negative_amount_is_a_refund():
     part = ask(amounts(case(2024, 12, 17_000_000, 0))).parts[0]
     assert part.amount == -35_000

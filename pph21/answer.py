@@ -60,7 +60,7 @@ class Answer(BaseModel):
     missing: list[str] = Field(default_factory=list, description="Case fields the question still has to give.")
 
 
-Search = Callable[[str, date | None], list[Clause]]
+Search = Callable[[list[str], date | None], list[Clause]]
 
 
 class Model(Protocol):
@@ -187,7 +187,7 @@ def _explain(
 ) -> tuple[list[Part], list[str]]:
     hits = {}
     for period, case in periods.items():
-        found = search(question, period)
+        found = search([question], period)
         sources = _fact_sources(period, case)
         hits[period.strftime("%Y-%m")] = found + [
             clause for clause in valid_clauses(period) if clause.id in sources and clause not in found
