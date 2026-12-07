@@ -4,6 +4,7 @@ import os
 import re
 from datetime import date
 from functools import cache
+from itertools import batched
 
 from azure.identity import DefaultAzureCredential, get_bearer_token_provider
 from azure.search.documents import SearchClient
@@ -26,6 +27,7 @@ from .clauses import Clause, load_clauses, split_ayat
 
 _tracer = trace.get_tracer(__name__)
 _INDEX = "pasal"
+_MANAGED_INDEXES = (_INDEX, "ayat")
 _EMBEDDING = "text-embedding-3-small"
 
 _PARSE = """\
@@ -122,7 +124,27 @@ def search_index(text: str, period: date | None, index: str = _INDEX, top: int =
         return ids
 
 
+def _remove_obsolete_documents(client: SearchClient, index: str, current_ids: set[str]) -> None:
+    # Finish reading every page before deleting keys. Deletion changes page offsets.
+    stale = []
+    offset = 0
+    page_size = 1000
+    while True:
+        page = list(client.search("*", select=["id"], order_by=["id asc"], top=page_size, skip=offset))
+        stale.extend({"id": doc["id"]} for doc in page if doc["id"] not in current_ids)
+        if len(page) < page_size:
+            break
+        offset += len(page)
+
+    for batch in batched(stale, page_size):
+        failed = [result.key for result in client.delete_documents(list(batch)) if not result.succeeded]
+        if failed:
+            raise RuntimeError(f"Dokumen gagal dihapus dari {index}: {', '.join(failed)}")
+
+
 def _build_index(index: str, clauses: list[Clause]) -> None:
+    if index not in _MANAGED_INDEXES:
+        raise ValueError(f"Indeks tidak dikelola: {index}")
     fields = [
         SearchField(name="id", type="Edm.String", key=True),
         SearchField(name="text", type="Edm.String", searchable=True, analyzer_name="id.microsoft"),
@@ -158,15 +180,17 @@ def _build_index(index: str, clauses: list[Clause]) -> None:
     vectors = _embed([doc["text"] for doc in documents])
     for doc, vector in zip(documents, vectors, strict=True):
         doc["vector"] = vector
-    failed = [result.key for result in search_client(index).upload_documents(documents) if not result.succeeded]
+    client = search_client(index)
+    failed = [result.key for result in client.upload_documents(documents) if not result.succeeded]
     if failed:
         raise RuntimeError(f"Dokumen gagal diindeks di {index}: {', '.join(failed)}")
+    _remove_obsolete_documents(client, index, {doc["id"] for doc in documents})
     print(f"{len(documents)} {index} diindeks.")
 
 
 def build_index() -> None:
     clauses = load_clauses()
-    for index in ("pasal", "ayat"):
+    for index in _MANAGED_INDEXES:
         _build_index(index, clauses)
 
 
