@@ -26,17 +26,17 @@ flowchart LR
 - **Articles are filtered by date before the search.** Each article has a start date, and ends when its replacement starts.
 - **Every sentence needs a source.** Python removes a sentence if its article was not found, was not in force, or does not contain the amount it mentions.
 
-It is built with Python 3.14 and FastAPI. The model is `gpt-5.4-mini` on Azure OpenAI, called through the Responses API with structured output. Azure AI Search combines keyword search with `text-embedding-3-small` vectors. The page is plain HTML and JavaScript.
+It is built with Python 3.14 and FastAPI. The model is `gpt-5.4-mini` on Azure OpenAI, called through the Responses API with structured output. Azure AI Search combines keyword search with `text-embedding-3-small` vectors. The evaluation runner also supports paragraph search, model-generated queries, model reranking, and a comparison that supplies every article in force to the answer model. The page is plain HTML and JavaScript.
 
 ## Why the date filter matters
 
-The evaluation's rule questions need 18 searches. Without the filter, **every search returned at least one article that did not apply** to the month in question, and 38 of the 90 results were invalid.
+The original evaluation ran 30 questions once per configuration. The mean model cost per question was $0.0032 with the date filter and $0.0030 without it. Its rule questions needed 18 searches. Without the filter, **every search returned at least one article that did not apply** to the month in question, and 38 of the 90 results were invalid.
 
-For example, for a payslip from November 2023, the unfiltered search returned Articles 8 and 10 of PMK 168/2023, a regulation that only applies from January 2024.
+For example, for a payslip from November 2023, the unfiltered search returned Articles 8 and 10 of PMK 168/2023, a regulation that only applies from January 2024. [Filtered run](evals/runs/dengan-filter.md) · [Unfiltered run](evals/runs/tanpa-filter.md)
 
 ## Case study: the zakat answer that would underpay tax
 
-After tuning, the assistant was tested on 10 new questions, three times each. One of them asked:
+After the first round of tuning, the assistant was tested on 10 new questions, three times each. The mean model cost per question in the three runs was $0.0095, $0.0103, and $0.0088. One payroll question asked whether the March deduction would change.
 
 > An employee pays zakat through the company. Is the PPh 21 deduction on the March 2025 payslip lower because of it?
 
@@ -50,7 +50,7 @@ Compare the answers [before](evals/runs/soal-baru-1.md#baru-02) and [after](eval
 
 ## Evaluation
 
-The targets were set before the search code was written.
+The targets were set before the search code was written. The historical results below cover 30 questions run once at $0.0060 per question and 10 follow-up questions run once at $0.0112 per question. Costs exclude embeddings. [Original run](evals/runs/akhir-tahap-2.md) · [Follow-up run](evals/runs/akhir-tahap-2-soal-baru.md)
 
 | Measure | Result | Target |
 | --- | --- | --- |
@@ -62,14 +62,28 @@ The targets were set before the search code was written.
 | Average cost per question | $0.006 | Recorded |
 | 95th percentile response time | 13.8 seconds | Recorded |
 
-The first 14 rule questions were also used to tune the assistant, so the 10 new questions are the better estimate. Claude, an AI model that also helped build this project, graded the rule answers against written reference answers and the cited articles. No person has reviewed the grades. An answer fails if a missing step or condition could lead to a wrong deduction.
+Both sets now count as development data. The zakat fix used one of the 10 follow-up questions. A separate set of 20 questions was reserved before retrieval tuning. Claude, an AI model that also helped build this project, graded the rule answers against written reference answers and the cited articles. No person has reviewed the grades. An answer fails if a missing step or condition could lead to a wrong deduction.
 
-[Questions and reference answers](evals/questions.yaml) · [New questions](evals/new_questions.yaml) · [Full report](evals/runs/akhir-tahap-2.md)
+[Questions and reference answers](evals/questions.yaml) · [Follow-up development questions](evals/new_questions.yaml) · [Full report](evals/runs/akhir-tahap-2.md)
+
+### Retrieval experiments
+
+Each run searched the same 24 development questions. A question passes recall@5 when all its required articles appear in the first five results for each requested month. Each change must improve recall and add at most three seconds to p95 compared with the best retained variant. Cost is mean model-token cost per question in USD and excludes embeddings.
+
+| Search variant | Questions × repetitions | Recall@5 | Search p95 | Mean cost | Decision |
+| --- | ---: | ---: | ---: | ---: | --- |
+| [Original question, whole articles](evals/runs/cari-raw.md) | 24 × 1 | 20/24 (83%) | 1.1 s | $0.000000 | Baseline |
+| [Model-generated concept queries](evals/runs/cari-rewrite.md) | 24 × 1 | 19/24 (79%) | 5.3 s | $0.001860 | Lower recall and higher latency |
+| [Paragraph search, grouped by article](evals/runs/cari-ayat.md) | 24 × 1 | 19/24 (79%) | 0.9 s | $0.000000 | Lower recall |
+| [Model reranks 20 whole articles](evals/runs/cari-rerank.md) | 24 × 3 | 63/72 (87.5%) | 12.4 s | $0.013480 | p95 increased by 11.3 s |
+
+The app keeps the original-question search. Reranking found more required articles, but its p95 exceeded the allowed increase. Search quality here measures the retrieved articles. Answer accuracy requires a separate evaluation.
 
 ## Known limits
 
+- The paragraph-index experiment splits on numeric markers at the start of a line. In Article 17 of UU 7/2021, paragraphs (2a) through (2e) stay in the chunk for paragraph (2). [Source text](pph21/data/text/uu-7-2021.md)
 - It covers permanent employees with the same salary all year, from January 2022. It does not cover bonuses, holiday allowance (THR), civil servants, or tax filing.
-- Search misses a required article for 3 of the 14 rule questions. Two of those answers rely on articles that Python adds.
+- In the original-question baseline above, search missed at least one required article on 4 of the 24 development questions. Python supplies additional articles for facts it derives independently.
 - Answers can leave out a step or condition. This caused 3 of the 4 wrong rule answers.
 - It sometimes asks for a month that is already in the question.
 - The model occasionally inserts a word from another language.
