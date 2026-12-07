@@ -1,6 +1,6 @@
-"""Run the evaluation set against Azure and write a report for manual grading.
+"""Evaluate retrieval or complete answers and write a Markdown report for grading.
 
-uv run --env-file .env python -m evals.run NAMA [--no-date-filter] [--questions BERKAS]
+Run python -m evals.run --help for the supported options.
 """
 
 import argparse
@@ -11,37 +11,68 @@ from pathlib import Path
 
 import yaml
 
-from pph21.answer import Answer, answer
-from pph21.azure import AzureModel, search
+from pph21.answer import Answer, Search, answer
+from pph21.azure import AzureModel, search_index
+from pph21.retrieval import Retriever, context_search
 
 from .score import missing_clauses, passed
 
 _HERE = Path(__file__).parent
-# gpt-5.4-mini Data Zone Standard, USD per token, 4 December 2026. Embeddings are negligible.
+# gpt-5.4-mini Data Zone Standard, USD per token, 4 December 2026.
 _INPUT_PRICE, _OUTPUT_PRICE = 0.90e-6, 5.40e-6
+# Enable each flag when its retriever implementation is ready for evaluation.
+_AVAILABLE_OPTIONS: frozenset[str] = frozenset()
 
 
-def _run(question: dict, model: AzureModel, find) -> dict:
-    hits = {
-        period: [clause.id for clause in find(question["question"], date.fromisoformat(f"{period}-01"))]
-        for period in question["clauses"]
-    }
-    before = (model.input_tokens, model.output_tokens)
-    start = time.perf_counter()
-    try:
-        result = answer(question["question"], model, find, date.today())
-        verdict = passed(question, result)
-    except Exception as error:  # One failed question must not stop the others.
-        result = Answer(status="not_found", message=f"GALAT {type(error).__name__}: {error}")
-        verdict = False
+def load_questions(names: list[str], holdout: bool) -> list[dict]:
+    paths = [_HERE / name for name in names]
+    has_holdout = any(path.name == "holdout_questions.yaml" or path.resolve().name == "holdout_questions.yaml"
+                      for path in paths)
+    if has_holdout != holdout:
+        raise SystemExit("Gunakan --holdout bersama holdout_questions.yaml.")
+    return [question for path in paths for question in yaml.safe_load(path.read_text(encoding="utf-8"))]
+
+
+def retrieval_texts(question: str, model: AzureModel, options: frozenset[str], today: date) -> list[str]:
+    if "rewrite" in options:
+        return [question, *model.parse(question, today).search_queries]
+    return [question]
+
+
+def _cost(model: AzureModel) -> float:
+    return model.input_tokens * _INPUT_PRICE + model.output_tokens * _OUTPUT_PRICE
+
+
+def _run(question: dict, model: AzureModel, find: Search, *, rep: int, options: frozenset[str],
+         retrieval_only: bool, arm: str = "rag") -> dict:
+    today = date.today()
+    search_start = time.perf_counter()
+    search_before = _cost(model)
+    hits = {}
+    if question["clauses"]:
+        texts = retrieval_texts(question["question"], model, options, today)
+        for period in question["clauses"]:
+            hits[period] = [clause.id for clause in find(texts, date.fromisoformat(f"{period}-01"))]
+    search_seconds = time.perf_counter() - search_start
+    search_cost = _cost(model) - search_before
+
+    reply = verdict = None
+    seconds = cost = 0.0
+    if not retrieval_only:
+        before = _cost(model)
+        start = time.perf_counter()
+        try:
+            reply = answer(question["question"], model, find, today)
+            verdict = passed(question, reply)
+        except Exception as error:  # Record a failed answer, then continue with the next question.
+            reply = Answer(status="not_found", message=f"GALAT {type(error).__name__}: {error}")
+            verdict = False
+        seconds = time.perf_counter() - start
+        cost = _cost(model) - before
     return {
-        "question": question,
-        "answer": result,
-        "passed": verdict,
-        "hits": hits,
-        "missing": missing_clauses(question, hits),
-        "seconds": time.perf_counter() - start,
-        "cost": (model.input_tokens - before[0]) * _INPUT_PRICE + (model.output_tokens - before[1]) * _OUTPUT_PRICE,
+        "question": question, "rep": rep, "answer": reply, "passed": verdict, "judge_reason": None,
+        "hits": hits, "missing": missing_clauses(question, hits) if arm == "rag" else [],
+        "seconds": seconds, "search_seconds": search_seconds, "cost": cost, "search_cost": search_cost,
     }
 
 
@@ -49,61 +80,127 @@ def _score(results: list[dict]) -> str:
     return f"{sum(result['passed'] is True for result in results)} dari {len(results)}"
 
 
-def _summary(results: list[dict]) -> list[str]:
+def _summary(results: list[dict], arm: str, retrieval_only: bool = False) -> list[str]:
     retrieval = [result for result in results if result["question"]["clauses"]]
-    found = sum(not result["missing"] for result in retrieval)
-    amounts = [result for result in results if "amounts" in result["question"]]
-    unanswerable = [result for result in results if result["question"]["kind"] in {"clarify", "out_of_scope"}]
-    manual = sum(result["passed"] is None for result in retrieval)
-    seconds = sorted(result["seconds"] for result in results)
-    return [
+    recall = "tidak berlaku"
+    if arm == "rag" and retrieval:
+        found = sum(not result["missing"] for result in retrieval)
+        recall = f"{found} dari {len(retrieval)} ({found / len(retrieval):.0%})"
+    rows = [
         "| Ukuran | Hasil | Target |",
         "|---|---|---|",
-        f"| Semua pasal wajib ada di lima hasil pertama | {found} dari {len(retrieval)} ({found / len(retrieval):.0%}) | ≥ 90% |",
-        f"| Hitungan benar sampai rupiah | {_score(amounts)} | 100% |",
-        f"| Bertanya balik atau mengaku tidak tahu | {_score(unanswerable)} | 100% |",
-        f"| Jawaban benar dan didukung kutipan | {manual} dari {len(retrieval)} perlu dinilai, sisanya gagal | ≥ 90% |",
-        f"| Biaya rata-rata per pertanyaan | ${sum(result['cost'] for result in results) / len(results):.4f} | Dicatat |",
-        f"| Latensi p95 | {seconds[math.ceil(0.95 * len(seconds)) - 1]:.1f} detik | Dicatat |",
+        f"| Semua pasal wajib ada di lima hasil pertama | {recall} | {'≥ 90%' if arm == 'rag' else '—'} |",
+    ]
+    if retrieval_only:
+        seconds = sorted(result["search_seconds"] for result in retrieval)
+        costs = [result["search_cost"] for result in retrieval]
+        label = "pencarian"
+    else:
+        amounts = [result for result in results if "amounts" in result["question"]]
+        unanswerable = [result for result in results if result["question"]["kind"] in {"clarify", "out_of_scope"}]
+        manual = sum(result["passed"] is None for result in retrieval)
+        rows += [
+            f"| Hitungan benar sampai rupiah | {_score(amounts)} | 100% |",
+            f"| Bertanya balik atau mengaku tidak tahu | {_score(unanswerable)} | 100% |",
+            f"| Jawaban benar dan didukung kutipan | {_score(retrieval)} lulus, {manual} perlu dinilai | ≥ 90% |",
+        ]
+        seconds = sorted(result["seconds"] for result in results)
+        costs = [result["cost"] for result in results]
+        label = "jawaban"
+    rows += [
+        f"| Biaya {label} rata-rata per pertanyaan | ${sum(costs) / len(costs):.6f} | Dicatat |",
+        f"| Latensi {label} p95 | {seconds[math.ceil(0.95 * len(seconds)) - 1]:.1f} detik | Dicatat |",
+    ]
+    return rows
+
+
+def answer_lines(reply: Answer) -> list[str]:
+    return [
+        f"**Jawaban aplikasi** ({reply.status}): {reply.message}", "",
+        *[f"- {part.period}: {part.text} `{', '.join(part.clauses)}`" for part in reply.parts],
+        *[f"- Belum terjawab: {message}" for message in reply.unanswered],
     ]
 
 
 def _details(result: dict) -> list[str]:
     question, reply = result["question"], result["answer"]
-    lines = [f"## {question['id']}", "", f"**Pertanyaan:** {question['question']}", "", f"**Jawaban aplikasi** ({reply.status}): {reply.message}", ""]
-    lines += [f"- {part.period}: {part.text} `{', '.join(part.clauses)}`" for part in reply.parts]
-    lines += [f"- Belum terjawab: {message}" for message in reply.unanswered]
-    lines += ["", f"**Jawaban rujukan:** {question['answer']}", ""]
+    lines = [f"## {question['id']} (ulangan {result['rep']})", "", f"**Pertanyaan:** {question['question']}", ""]
+    if reply is not None:
+        lines += [*answer_lines(reply), "", f"**Jawaban rujukan:** {question['answer']}", ""]
+    if reply is None or result["missing"]:
+        lines += ["**Hasil pencarian per masa pajak:**", ""]
+        lines += [f"- {period}: {', '.join(ids) or 'tidak ada hasil'}" for period, ids in result["hits"].items()]
+        lines.append("")
     if result["missing"]:
-        lines += [f"**Pasal wajib yang hilang dari pencarian:** {', '.join(result['missing'])}. Hasil pencarian: {result['hits']}", ""]
-    lines += [{True: "Otomatis: lulus", False: "Otomatis: **gagal**", None: "- [ ] benar dan didukung kutipan"}[result["passed"]], ""]
+        lines += [f"**Pasal wajib yang hilang dari pencarian:** {', '.join(result['missing'])}.", ""]
+    if reply is not None:
+        grades = {True: "Otomatis: lulus", False: "Otomatis: **gagal**", None: "- [ ] benar dan didukung kutipan"}
+        lines += [grades[result["passed"]], ""]
     return lines
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser()
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("name")
     parser.add_argument("--no-date-filter", action="store_true")
-    parser.add_argument("--questions", default="questions.yaml")
+    parser.add_argument("--questions", nargs="+", default=["questions.yaml"])
+    parser.add_argument("--retrieval", default="raw", help="raw atau kombinasi rewrite,ayat,rerank")
+    parser.add_argument("--arm", choices=["rag", "context"], default="rag")
+    parser.add_argument("--reps", type=int, default=1)
+    parser.add_argument("--retrieval-only", action="store_true")
+    parser.add_argument("--judge", action="store_true")
+    parser.add_argument("--holdout", action="store_true")
     args = parser.parse_args()
+    if args.judge:
+        raise SystemExit("Judge belum tersedia.")
+    if args.reps < 1:
+        parser.error("--reps harus minimal 1.")
+    if not args.name or Path(args.name).name != args.name:
+        parser.error("Gunakan nama laporan tanpa direktori.")
+    options = frozenset() if args.retrieval == "raw" else frozenset(s.strip() for s in args.retrieval.split(","))
+    if unknown := options - {"rewrite", "ayat", "rerank"}:
+        parser.error(f"Opsi retrieval tidak dikenal: {', '.join(sorted(unknown))}.")
+    if args.arm == "context" and options:
+        parser.error("Opsi retrieval hanya berlaku untuk --arm rag.")
+    if unavailable := options - _AVAILABLE_OPTIONS:
+        parser.error(f"Opsi retrieval belum tersedia: {', '.join(sorted(unavailable))}.")
 
-    def find(text, period):
-        return search(text, None if args.no_date_filter else period)
+    questions = load_questions(args.questions, args.holdout)
+    if args.retrieval_only:
+        questions = [question for question in questions if question["clauses"]]
+    if not questions:
+        parser.error("Tidak ada soal untuk mode evaluasi ini.")
 
-    path = _HERE / "runs" / f"{args.name}.md"
+    model = AzureModel()
+    search = (context_search if args.arm == "context"
+              else Retriever(search_index, options, model.rerank if "rerank" in options else None))
+
+    def find(texts, period):
+        return search(texts, None if args.no_date_filter else period)
+
+    name = f"uji-{args.name}" if args.holdout else args.name
+    path = _HERE / "runs" / f"{name}.md"
     path.parent.mkdir(exist_ok=True)
-    # Refuse to overwrite a report that may already hold manual grades.
     with path.open("x", encoding="utf-8") as report:
-        questions = yaml.safe_load((_HERE / args.questions).read_text(encoding="utf-8"))
-        model = AzureModel()
-        results = [_run(question, model, find) for question in questions]
-        summary = _summary(results)
+        report.write("\n".join([
+            f"# Evaluasi: {name}", "", date.today().isoformat(), "",
+            f"- arm: {args.arm}", f"- retrieval: {args.retrieval}", f"- reps: {args.reps}",
+            f"- berkas soal: {', '.join(args.questions)} ({len(questions)} soal)",
+            f"- filter masa pajak: {'nonaktif' if args.no_date_filter else 'aktif'}",
+            f"- mode: {'pencarian saja' if args.retrieval_only else 'jawaban lengkap'}",
+            "- Biaya mencakup token model. Biaya embedding tidak dihitung.", "", "",
+        ]))
+        results = [_run(question, model, find, rep=rep, options=options, retrieval_only=args.retrieval_only,
+                        arm=args.arm) for question in questions for rep in range(1, args.reps + 1)]
+        summary = _summary(results, args.arm, args.retrieval_only)
         details = [line for result in results for line in _details(result)]
-        report.write("\n".join([f"# Evaluasi: {args.name}", "", f"{date.today().isoformat()}", "", *summary, "", *details]))
+        report.write("\n".join([*summary, "", *details]))
     print("\n".join(summary))
     for result in results:
         if result["passed"] is False or result["missing"]:
-            print(result["question"]["id"], result["answer"].status, "| hilang:", result["missing"], "|", result["answer"].message)
+            reply = result["answer"]
+            print(result["question"]["id"], f"(ulangan {result['rep']})", "| hilang:", result["missing"],
+                  "|", reply.message if reply is not None else "")
 
 
 if __name__ == "__main__":
