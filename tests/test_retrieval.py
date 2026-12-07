@@ -70,3 +70,9 @@ def test_ayat_hits_collapse_to_distinct_articles(ranking):
     found = Retriever(find, frozenset({"ayat"}))(["Q"], None)
     assert [clause.id for clause in found] == IDS[:5]
     assert calls[0][2:] == ("ayat", 20)
+
+
+def test_raw_preserves_the_index_ranking_including_duplicates():
+    ranking = [IDS[0], IDS[0], *IDS[1:4]]
+    find, _ = recording_find(ranking)
+    assert [c.id for c in Retriever(find)(["Q"], None)] == ranking

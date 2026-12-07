@@ -46,8 +46,10 @@ class Retriever:
             top = min(top * 2, 1000)
 
     def __call__(self, texts: list[str], period: date | None) -> list[Clause]:
-        queries = texts if "rewrite" in self.options else texts[:1]
-        ids = rrf([self._ranking(text, period, 5) for text in queries])[:5]
+        if "rewrite" in self.options:
+            ids = rrf([self._ranking(text, period, 5) for text in texts])[:5]
+        else:
+            ids = self._ranking(texts[0], period, 5)
         clauses = _clauses_by_id()
         return [clauses[clause_id] for clause_id in ids]
 
