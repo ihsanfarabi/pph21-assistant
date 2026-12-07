@@ -202,7 +202,7 @@ def main() -> None:
     summary = _summary(results, args.arm, args.retrieval_only)
     details = [line for result in results for line in _details(result)]
     # A hard link publishes the complete file only if this report name is still free.
-    with NamedTemporaryFile("w", encoding="utf-8", dir=path.parent) as report:
+    with NamedTemporaryFile("x", encoding="utf-8", dir=path.parent) as report:
         report.write("\n".join([*header, *summary, "", *details]))
         report.flush()
         path.hardlink_to(report.name)
