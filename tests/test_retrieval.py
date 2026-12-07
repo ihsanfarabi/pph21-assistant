@@ -76,3 +76,30 @@ def test_raw_preserves_the_index_ranking_including_duplicates():
     ranking = [IDS[0], IDS[0], *IDS[1:4]]
     find, _ = recording_find(ranking)
     assert [c.id for c in Retriever(find)(["Q"], None)] == ranking
+
+
+def test_rerank_sees_twenty_candidates_and_returns_five_distinct():
+    period = date(2024, 1, 1)
+    many = [c.id for c in valid_clauses(period)][:20]
+    find, calls = recording_find(many)
+
+    def rerank(question, candidates):
+        assert question == "Q"
+        assert [c.id for c in candidates] == many
+        return ["bukan-pasal/1", many[7], many[7], many[3]]
+
+    found = Retriever(find, frozenset({"rerank"}), rerank)(["Q"], period)
+    assert calls == [("Q", period, "pasal", 20)]
+    assert [c.id for c in found] == [many[7], many[3], many[0], many[1], many[2]]
+
+
+def test_rerank_option_needs_a_reranker():
+    with pytest.raises(ValueError):
+        Retriever(lambda *args: [], frozenset({"rerank"}))
+
+
+def test_rerank_skips_an_empty_candidate_set():
+    find, calls = recording_find([])
+    search = Retriever(find, frozenset({"rerank"}), lambda *args: pytest.fail("No candidates to rank"))
+    assert search(["Q"], None) == []
+    assert calls == [("Q", None, "pasal", 20)]

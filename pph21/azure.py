@@ -194,6 +194,15 @@ def build_index() -> None:
         _build_index(index, clauses)
 
 
+_RERANK = """Pilih paling banyak lima pasal yang diperlukan untuk menjawab pertanyaan staf payroll.
+Utamakan pasal yang langsung menetapkan aturan, syarat, atau langkah yang ditanyakan.
+Urutkan ID dari yang paling diperlukan. Salin hanya ID kandidat yang diberikan dan sebutkan setiap ID satu kali."""
+
+
+class Ranking(BaseModel):
+    ids: list[str]
+
+
 class AzureModel:
     def __init__(self, *, rewrite: bool = False) -> None:
         self.rewrite = rewrite
@@ -223,6 +232,11 @@ class AzureModel:
             return self._ask(instructions + _REWRITE, question, Query, "low")
         parsed = self._ask(instructions, question, PayrollQuery, "low")
         return Query(**parsed.model_dump())
+
+    def rerank(self, question: str, candidates: list[Clause]) -> list[str]:
+        articles = "\n\n".join(f"[{clause.id}]\n{clause.text}" for clause in candidates)
+        content = f"Pertanyaan: {question}\n\nPasal kandidat:\n{articles}"
+        return self._ask(_RERANK, content, Ranking, "low").ids
 
     def write(self, question: str, hits: dict[str, list[Clause]], facts: list[str]) -> Draft:
         sections = [f"Pertanyaan: {question}", "Fakta:\n" + "\n".join(facts or ["-"])]

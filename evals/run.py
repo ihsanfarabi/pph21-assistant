@@ -23,8 +23,7 @@ from .score import missing_clauses, passed
 _HERE = Path(__file__).parent
 # gpt-5.4-mini Data Zone Standard, USD per token, 4 December 2026.
 _INPUT_PRICE, _OUTPUT_PRICE = 0.90e-6, 5.40e-6
-# Enable each flag when its retriever implementation is ready for evaluation.
-_AVAILABLE_OPTIONS: frozenset[str] = frozenset({"rewrite", "ayat"})
+_AVAILABLE_OPTIONS = frozenset({"rewrite", "ayat", "rerank"})
 
 
 def load_questions(names: list[str], holdout: bool) -> list[dict]:
@@ -174,12 +173,10 @@ def main() -> None:
     if not args.name or Path(args.name).name != args.name:
         parser.error("Gunakan nama laporan tanpa direktori.")
     options = frozenset() if args.retrieval == "raw" else frozenset(s.strip() for s in args.retrieval.split(","))
-    if unknown := options - {"rewrite", "ayat", "rerank"}:
+    if unknown := options - _AVAILABLE_OPTIONS:
         parser.error(f"Opsi retrieval tidak dikenal: {', '.join(sorted(unknown))}.")
     if args.arm == "context" and options:
         parser.error("Opsi retrieval hanya berlaku untuk --arm rag.")
-    if unavailable := options - _AVAILABLE_OPTIONS:
-        parser.error(f"Opsi retrieval belum tersedia: {', '.join(sorted(unavailable))}.")
 
     name = f"uji-{args.name}" if args.holdout else args.name
     path = _HERE / "runs" / f"{name}.md"

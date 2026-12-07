@@ -30,9 +30,11 @@ class Retriever:
     ) -> None:
         if unknown := options - {"rewrite", "ayat", "rerank"}:
             raise ValueError(f"Unknown retrieval options: {', '.join(sorted(unknown))}")
+        if "rerank" in options and rerank is None:
+            raise ValueError("The rerank option requires a reranker.")
         self.find = find
         self.options = options
-        self.rerank = rerank
+        self.rerank = rerank if "rerank" in options else None
 
     def _ranking(self, text: str, period: date | None, depth: int) -> list[str]:
         if "ayat" not in self.options:
@@ -46,12 +48,18 @@ class Retriever:
             top = min(top * 2, 1000)
 
     def __call__(self, texts: list[str], period: date | None) -> list[Clause]:
+        depth = 20 if self.rerank is not None else 5
         if "rewrite" in self.options:
-            ids = rrf([self._ranking(text, period, 5) for text in texts])[:5]
+            ids = rrf([self._ranking(text, period, depth) for text in texts])[:depth]
         else:
-            ids = self._ranking(texts[0], period, 5)
+            ids = self._ranking(texts[0], period, depth)
         clauses = _clauses_by_id()
-        return [clauses[clause_id] for clause_id in ids]
+        if self.rerank is not None and ids:
+            candidates = {cid: clauses[cid] for cid in ids}
+            preferred = self.rerank(texts[0], list(candidates.values()))
+            selected = [cid for cid in preferred if cid in candidates]
+            ids = list(dict.fromkeys([*selected, *candidates]))
+        return [clauses[cid] for cid in ids[:5]]
 
 
 def context_search(texts: list[str], period: date | None) -> list[Clause]:

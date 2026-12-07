@@ -93,3 +93,12 @@ def test_ayat_search_returns_parent_ids_in_hit_order(monkeypatch):
     monkeypatch.setattr(azure, "_embed", lambda texts: [[1.0]])
     assert azure.search_index("Q", None, "ayat", 20) == ["a/1", "a/1", "b/2"]
     assert client.search.call_args.kwargs["select"] == ["article"]
+
+
+def test_rerank_returns_ranked_ids_and_counts_tokens(monkeypatch):
+    candidates = valid_clauses(date(2024, 1, 1))[:2]
+    ids = [c.id for c in reversed(candidates)]
+    fake_openai(monkeypatch, azure.Ranking(ids=ids))
+    model = azure.AzureModel()
+    assert model.rerank("Pertanyaan", candidates) == ids
+    assert (model.input_tokens, model.output_tokens) == (300, 100)
