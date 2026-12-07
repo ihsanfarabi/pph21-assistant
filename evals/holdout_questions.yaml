@@ -1,0 +1,164 @@
+# Soal uji. Ditulis 2026-12-07 sebelum perubahan pencarian. Jangan menyetel aplikasi dengan soal ini.
+
+- id: uji-01
+  kind: rule
+  question: Pada April 2022, perusahaan membayar gaji pokok dan tunjangan transport tunai dengan jumlah tetap setiap bulan. Apakah tunjangan itu termasuk penghasilan teratur pegawai yang dipotong PPh 21?
+  periods: ['2022-04']
+  clauses:
+    '2022-04': [pmk-252-2008/1, pmk-252-2008/5]
+  answer: Ya. Tunjangan yang dibayar berkala sesuai ketentuan perusahaan termasuk penghasilan teratur pegawai tetap. Penghasilan teratur itu termasuk objek pemotongan PPh 21.
+
+- id: uji-02
+  kind: rule
+  question: Untuk gaji Juni 2022, apakah kantor cabang yang membayar sendiri gaji pegawai tetapnya termasuk pemberi kerja yang wajib memotong PPh 21?
+  periods: ['2022-06']
+  clauses:
+    '2022-06': [pmk-252-2008/2]
+  answer: Ya. Kantor cabang yang membayar gaji sebagai imbalan atas pekerjaan pegawai termasuk pemberi kerja yang wajib memotong PPh 21.
+
+- id: uji-03
+  kind: rule
+  question: Pada Januari 2023, pegawai tetap menanggung sepenuhnya ayah mertua dan adik kandungnya sejak awal tahun. Siapa di antara keduanya yang memenuhi syarat tambahan PTKP keluarga?
+  periods: ['2023-01']
+  clauses:
+    '2023-01': [pmk-101-2016/1]
+  answer: Ayah mertua memenuhi syarat sebagai keluarga semenda dalam garis lurus yang ditanggung sepenuhnya. Adik kandung termasuk keluarga sedarah dalam garis ke samping sehingga tidak memenuhi syarat.
+
+- id: uji-04
+  kind: rule
+  question: Saat menghitung gaji Januari 2022, pegawai tetap kami belum memiliki NPWP. Untuk potongan PPh 21 nonfinal, apakah kenaikan 20% berarti menambah 20 poin persentase ke tarif pajaknya?
+  periods: ['2022-01']
+  clauses:
+    '2022-01': [pmk-252-2008/20]
+  answer: Tidak. Untuk pemotongan nonfinal, jumlah yang dipotong adalah 120% dari PPh 21 yang seharusnya dipotong jika pegawai memiliki NPWP.
+
+- id: uji-05
+  kind: rule
+  question: Perusahaan memotong PPh 21 nonfinal dari gaji November 2022. Dokumen apa yang harus diberikan kepada pegawai, dan untuk tahun mana potongan itu menjadi kredit pajaknya?
+  periods: ['2022-11']
+  clauses:
+    '2022-11': [pmk-252-2008/22, pmk-252-2008/23]
+  answer: Perusahaan wajib membuat dan memberikan bukti pemotongan kepada pegawai. Potongan nonfinal tersebut merupakan kredit pajak pegawai untuk tahun pajak 2022.
+
+- id: uji-06
+  kind: rule
+  question: Untuk payroll Maret 2025, perusahaan membayar iuran jaminan kecelakaan kerja dan jaminan hari tua bagi pegawai tetap ke BPJS Ketenagakerjaan. Iuran mana yang masuk penghasilan pegawai untuk PPh 21?
+  periods: ['2025-03']
+  clauses:
+    '2025-03': [pmk-168-2023/5, pmk-168-2023/7]
+  answer: Masukkan iuran jaminan kecelakaan kerja yang dibayar perusahaan. Iuran jaminan hari tua yang dibayar perusahaan kepada badan penyelenggara jaminan sosial tenaga kerja dikecualikan.
+
+- id: uji-07
+  kind: rule
+  question: Di slip Agustus 2024 ada premi asuransi kesehatan yang dibayar pemberi kerja. Pegawai juga menerima santunan kesehatan langsung dari perusahaan asuransi. Manakah yang masuk penghasilan untuk PPh 21?
+  periods: ['2024-08']
+  clauses:
+    '2024-08': [pmk-168-2023/5, pmk-168-2023/7]
+  answer: Premi yang dibayar pemberi kerja termasuk penghasilan pegawai tetap. Santunan kesehatan yang dibayar perusahaan asuransi kepada pegawai dikecualikan dari penghasilan yang dipotong.
+
+- id: uji-08
+  kind: rule
+  question: Suami karyawati kami tidak berpenghasilan. Pada awal 2025 mereka menanggung sepenuhnya dua anak. Untuk slip Februari 2025, surat apa yang diperlukan agar tanggungannya diakui, dan tabel tarif bulanan mana yang berlaku jika suratnya ada?
+  periods: ['2025-02']
+  clauses:
+    '2025-02': [pmk-168-2023/9, pp-58-2023/2]
+  answer: Karyawati harus dapat menunjukkan keterangan tertulis dari pemerintah daerah setempat, paling rendah tingkat kecamatan, bahwa suaminya tidak berpenghasilan. Dengan surat tersebut PTKP mencakup dirinya, status kawin, dan dua tanggungan. Status K/2 masuk kategori B.
+
+- id: uji-09
+  kind: rule
+  question: Pada Juli 2024 pemilik sebuah toko mempekerjakan dua pegawai tetap. Satu mengelola kas toko dan satu hanya mengurus rumah pribadi pemilik. Atas gaji siapa pemilik toko wajib memotong PPh 21?
+  periods: ['2024-07']
+  clauses:
+    '2024-07': [pmk-168-2023/2]
+  answer: Pemilik wajib memotong atas gaji pegawai yang mengelola kas tokonya. Untuk pegawai yang semata-mata melakukan pekerjaan rumah tangga, pemilik orang pribadi dikecualikan dari kewajiban memotong.
+
+- id: uji-10
+  kind: rule
+  question: Untuk gaji Oktober 2025, perusahaan membayar pegawai tetap seperti biasa tetapi hasil hitung PPh 21 nihil. Apakah bagian payroll tetap perlu membuat dan menyimpan kertas kerja untuk tiap pegawai?
+  periods: ['2025-10']
+  clauses:
+    '2025-10': [pmk-168-2023/20]
+  answer: Ya. Karena perusahaan memberikan penghasilan bulan itu, kewajiban membuat dan menyimpan catatan atau kertas kerja penghitungan untuk masing-masing penerima tetap berlaku walaupun potongannya nihil.
+
+- id: uji-11
+  kind: rule
+  question: Pegawai tetap menerima fasilitas kena pajak dari perusahaan setiap bulan. Hak memakai fasilitas untuk April 2024 diserahkan pada 2 April, tetapi ia baru memakainya pada bulan Mei. Kapan PPh 21 atas kenikmatan itu terutang?
+  periods: ['2024-04']
+  clauses:
+    '2024-04': [pmk-168-2023/19]
+  answer: PPh 21 terutang pada 2 April 2024 saat hak memakai fasilitas diserahkan kepada pegawai. Tanggal ia pertama kali memakai fasilitas tersebut tidak menentukan saat terutang.
+
+- id: uji-12
+  kind: rule
+  question: Pada Januari 2024, pedoman payroll kami masih menyebut PMK 250/2008 dan PMK 252/2008 untuk gaji pegawai tetap. Peraturan mana yang mencabut keduanya, dan sejak tanggal berapa?
+  periods: ['2024-01']
+  clauses:
+    '2024-01': [pmk-168-2023/24, pmk-168-2023/25]
+  answer: Pasal 24 PMK 168/2023 mencabut PMK 250/2008 dan PMK 252/2008. Menurut Pasal 25, pencabutan berlaku saat PMK 168/2023 mulai berlaku, yaitu 1 Januari 2024.
+
+- id: uji-13
+  kind: rule
+  question: Untuk gaji Mei 2023 seorang pegawai WNA yang berstatus subjek pajak dalam negeri, apakah kewarganegaraan asing saja membuat perusahaan memotong PPh 26 atas gajinya?
+  periods: ['2023-05']
+  clauses:
+    '2023-05': [pmk-252-2008/6]
+  answer: Tidak. Atas gaji pegawai yang merupakan subjek pajak dalam negeri berlaku pemotongan PPh 21. Pembedanya adalah status subjek pajak dalam negeri atau luar negeri.
+
+- id: uji-14
+  kind: rule
+  question: Sejak awal 2024 pegawai pria kami berstatus kawin dan menanggung penuh empat anak angkat. Untuk slip September 2024, berapa tanggungan yang boleh dipakai dan apa kategori tarif efektif bulanannya?
+  periods: ['2024-09']
+  clauses:
+    '2024-09': [pmk-101-2016/1, pp-58-2023/2]
+  answer: Anak angkat yang ditanggung sepenuhnya memenuhi syarat, dengan batas tiga tanggungan untuk setiap keluarga. Gunakan status K/3 dan kategori C.
+
+- id: uji-15
+  kind: rule
+  question: Untuk gaji Desember 2025, pegawai tetap menyetor iuran terkait gajinya lewat pemberi kerja ke dana pensiun yang sudah mendapat izin OJK. Apakah izin itu cukup agar iuran pegawai boleh menjadi pengurang?
+  periods: ['2025-12']
+  clauses:
+    '2025-12': [pmk-168-2023/10]
+  answer: Ya. Iuran yang terkait dengan gaji dan dibayar pegawai melalui pemberi kerja boleh dikurangkan bila dana pensiun mendapat izin OJK. Pengesahan pendirian oleh Menteri merupakan dasar alternatif.
+
+- id: uji-16
+  kind: comparison
+  question: Gaji tetap dibayar dalam dolar AS. Untuk payroll Maret 2023 dan Maret 2025, kurs siapa yang dipakai dan peristiwa apa yang menentukan kursnya menurut aturan masing-masing masa?
+  periods: ['2023-03', '2025-03']
+  clauses:
+    '2023-03': [pmk-252-2008/7]
+    '2025-03': [pmk-168-2023/5]
+  answer: Kedua masa menggunakan kurs yang ditetapkan Menteri Keuangan. Ketentuan Maret 2023 menyebut kurs pada saat penghasilan dibayar atau dibebankan sebagai biaya. Untuk Maret 2025 gunakan kurs pada saat penghasilan dibayar atau terutang, menurut peristiwa yang terjadi lebih dahulu.
+
+- id: uji-17
+  kind: comparison
+  question: Karyawan kami bekerja penuh waktu sepanjang tahun berdasarkan kontrak dua tahun dengan gaji tetap. Apakah pada Februari 2023 dan Februari 2024 ia termasuk pegawai tetap untuk PPh 21 walaupun kontraknya punya tanggal akhir?
+  periods: ['2023-02', '2024-02']
+  clauses:
+    '2023-02': [pmk-252-2008/1]
+    '2024-02': [pmk-168-2023/1]
+  answer: Ya, pada kedua masa. Definisi pegawai tetap mencakup pekerja dengan kontrak untuk jangka waktu tertentu sepanjang ia bekerja penuh dalam pekerjaan itu.
+
+- id: uji-18
+  kind: comparison
+  question: Pada Mei 2022 dan Mei 2025, perusahaan kami membayar gaji tetap kepada penerima beasiswa. Dana beasiswanya memenuhi persyaratan Pasal 4 ayat (3) huruf l UU PPh. Apakah beasiswa itu sendiri ikut dipotong PPh 21?
+  periods: ['2022-05', '2025-05']
+  clauses:
+    '2022-05': [pmk-252-2008/8]
+    '2025-05': [pmk-168-2023/7]
+  answer: Tidak pada kedua masa. Beasiswa yang memenuhi persyaratan Pasal 4 ayat (3) huruf l UU PPh dikecualikan dari penghasilan yang dipotong PPh 21.
+
+- id: uji-19
+  kind: rule
+  question: Untuk payroll Juni 2025, kantor perwakilan negara asing membayar gaji tetap staf administrasi lokal yang warga Indonesia. Apakah kantor itu sendiri berkewajiban memotong PPh 21 sebagai pemberi kerja?
+  periods: ['2025-06']
+  clauses:
+    '2025-06': [pmk-168-2023/2]
+  answer: Tidak. Kantor perwakilan negara asing dikecualikan dari kelompok pemberi kerja yang wajib memotong. Pengecualian yang ditanyakan menyangkut kewajiban kantor sebagai pemberi kerja.
+
+- id: uji-20
+  kind: rule
+  question: Pada November 2024 perusahaan memberi pegawai tetap sebagian imbalan rutin berupa barang. Apakah bentuk barang saja cukup untuk mengeluarkan imbalan itu dari penghasilan yang dipotong PPh 21?
+  periods: ['2024-11']
+  clauses:
+    '2024-11': [pmk-168-2023/5, pmk-168-2023/7]
+  answer: Tidak. Penghasilan dari pekerjaan dapat berupa natura, termasuk barang. Untuk mengecualikan barang itu dari penghasilan yang dipotong, pemberi kerja perlu memastikan bahwa natura tersebut termasuk yang dikecualikan sebagai objek PPh menurut ketentuan perpajakan.
