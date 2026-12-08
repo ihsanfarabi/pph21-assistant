@@ -122,7 +122,9 @@ The app keeps the original-question search. Reranking found more required articl
 - It covers permanent employees with the same salary all year, from January 2022. It does not cover bonuses, holiday allowance (THR), civil servants, or tax filing.
 - In the original-question baseline above, search missed at least one required article on 4 of the 24 development questions. Python supplies additional articles for facts it derives independently.
 - RAG missed the distinction between a shop employee and someone employed only to run the owner’s household in all three answers to the same held-out question. [Question and graded answers](evals/runs/uji-rag.md#uji-09-ulangan-1)
-- RAG asked for the month on all three attempts at a question that explicitly said January 2024. It also rejected a question about four dependants with the input error `K/4` on all three attempts. [January question](evals/runs/uji-rag.md#uji-12-ulangan-1) · [Dependant question](evals/runs/uji-rag.md#uji-14-ulangan-1)
+- RAG asked for the month on all three attempts at a question that opened with "Pada Januari 2024". The parse prompt told the model to ignore background months. After the held-out run, the prompt was changed to read a month that opens a question as the tax period. This fix has not been checked against Azure, because the resources are gone. [January question](evals/runs/uji-rag.md#uji-12-ulangan-1)
+- RAG rejected a question about four dependants with the input error `K/4` on all three attempts. After the held-out run, more than three dependants are counted as three, as PMK 101/2016 Pasal 1 allows. The answer states this limit, and an invalid status gets a plain message. [Dependant question](evals/runs/uji-rag.md#uji-14-ulangan-1)
+- Both fixes came after the held-out run. The held-out scores above are from before the fixes, and those questions were not run again.
 - The model occasionally inserts a word from another language.
 
 ## How the demo ran on Azure
