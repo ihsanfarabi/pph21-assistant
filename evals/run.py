@@ -55,10 +55,14 @@ def _run(question: dict, model: AzureModel, find: Search, *, rep: int, options: 
     search_start = time.perf_counter()
     search_before = _cost(model)
     hits = {}
+    search_error = None
     if question["clauses"]:
-        texts = retrieval_texts(question["question"], model, options, today)
-        for period in question["clauses"]:
-            hits[period] = [clause.id for clause in find(texts, date.fromisoformat(f"{period}-01"))]
+        try:
+            texts = retrieval_texts(question["question"], model, options, today)
+            for period in question["clauses"]:
+                hits[period] = [clause.id for clause in find(texts, date.fromisoformat(f"{period}-01"))]
+        except Exception as error:  # Count the question as a miss, then continue with the next one.
+            search_error = f"GALAT {type(error).__name__}: {error}"
     search_seconds = time.perf_counter() - search_start
     search_cost = _cost(model) - search_before
 
@@ -77,6 +81,7 @@ def _run(question: dict, model: AzureModel, find: Search, *, rep: int, options: 
         cost = _cost(model) - before
     return {
         "question": question, "rep": rep, "answer": reply, "passed": verdict, "judge_reason": None,
+        "search_error": search_error,
         "hits": hits, "missing": missing_clauses(question, hits) if arm == "rag" else [],
         "seconds": seconds, "search_seconds": search_seconds, "cost": cost, "search_cost": search_cost,
     }
@@ -105,11 +110,11 @@ def _summary(results: list[dict], arm: str, retrieval_only: bool = False) -> lis
         amounts = [result for result in results if "amounts" in result["question"]]
         unanswerable = [result for result in results if result["question"]["kind"] in {"clarify", "out_of_scope"}]
         manual = sum(result["passed"] is None for result in retrieval)
-        rows += [
-            f"| Hitungan benar sampai rupiah | {_score(amounts)} | 100% |",
-            f"| Bertanya balik atau mengaku tidak tahu | {_score(unanswerable)} | 100% |",
-            f"| Jawaban benar dan didukung kutipan | {_score(retrieval)} lulus, {manual} perlu dinilai | ≥ 90% |",
-        ]
+        if amounts:
+            rows.append(f"| Hitungan benar sampai rupiah | {_score(amounts)} | 100% |")
+        if unanswerable:
+            rows.append(f"| Bertanya balik atau mengaku tidak tahu | {_score(unanswerable)} | 100% |")
+        rows.append(f"| Jawaban benar dan didukung kutipan | {_score(retrieval)} lulus, {manual} perlu dinilai | ≥ 90% |")
         seconds = sorted(result["seconds"] for result in results)
         costs = [result["cost"] for result in results]
         label = "jawaban"
@@ -117,6 +122,9 @@ def _summary(results: list[dict], arm: str, retrieval_only: bool = False) -> lis
         f"| Biaya {label} rata-rata per pertanyaan | ${sum(costs) / len(costs):.6f} | Dicatat |",
         f"| Latensi {label} p95 | {seconds[math.ceil(0.95 * len(seconds)) - 1]:.1f} detik | Dicatat |",
     ]
+    errors = sum(bool(result.get(key)) for result in results for key in ("search_error", "judge_error"))
+    if errors:
+        rows.append(f"| Galat pencarian atau judge | {errors} | 0 |")
     judge_costs = [result["judge_cost"] for result in results if "judge_cost" in result]
     if judge_costs:
         total = sum(judge_costs)
@@ -142,10 +150,14 @@ def _details(result: dict) -> list[str]:
         lines += ["**Hasil pencarian per masa pajak:**", ""]
         lines += [f"- {period}: {', '.join(ids) or 'tidak ada hasil'}" for period, ids in result["hits"].items()]
         lines.append("")
+    if result.get("search_error"):
+        lines += [f"**Pencarian gagal:** {result['search_error']}", ""]
     if result["missing"]:
         lines += [f"**Pasal wajib yang hilang dari pencarian:** {', '.join(result['missing'])}.", ""]
     if reply is not None:
         grades = {True: "Otomatis: lulus", False: "Otomatis: **gagal**", None: "- [ ] benar dan didukung kutipan"}
+        if result.get("judge_error"):
+            lines += [f"Judge gagal: {result['judge_error']}", ""]
         if result["judge_reason"] is not None:
             grade = "lulus" if result["passed"] else "**gagal**"
             lines += [f"Judge: {grade}. {result['judge_reason']}", ""]
@@ -220,7 +232,11 @@ def main() -> None:
                 question = result["question"]
                 response = "\n".join(answer_lines(result["answer"]))
                 cited = cited_texts(clause_id for part in result["answer"].parts for clause_id in part.clauses)
-                verdict = judge_answer(judge, question["question"], question["answer"], response, cited)
+                try:
+                    verdict = judge_answer(judge, question["question"], question["answer"], response, cited)
+                except Exception as error:  # Keep the paid answers. The answer stays for manual grading.
+                    result["judge_error"] = f"GALAT {type(error).__name__}: {error}"
+                    continue
                 result.update(passed=verdict.passed, judge_reason=verdict.reason, judge_cost=verdict.cost)
     summary = _summary(results, args.arm, args.retrieval_only)
     details = [line for result in results for line in _details(result)]

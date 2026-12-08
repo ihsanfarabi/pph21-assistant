@@ -4,7 +4,7 @@ import pytest
 import yaml
 
 from evals import run
-from evals.judge import Verdict
+from evals.judge import JudgeError, Verdict
 from pph21.answer import Answer, Part
 
 
@@ -56,3 +56,31 @@ def test_failed_calibration_prevents_reading_questions_or_spending_tokens(tmp_pa
     with pytest.raises(SystemExit, match="Belum dikalibrasi"):
         run.main()
     assert not (tmp_path / "runs" / "ditolak.md").exists()
+
+
+def test_judge_error_keeps_the_report_and_leaves_the_answer_for_manual_grading(tmp_path, monkeypatch):
+    article = "pmk-168-2023/8"
+    rule = dict(id="rule", question="Aturan?", kind="rule", answer="Rujukan", clauses={"2024-01": [article]})
+    (tmp_path / "dev.yaml").write_text(yaml.safe_dump([rule]))
+    monkeypatch.setattr(run, "_HERE", tmp_path)
+    verdicts = iter([JudgeError("tidak sah"), Verdict(True, "Sesuai rujukan.", 0.001)])
+
+    def judge(*args):
+        verdict = next(verdicts)
+        if isinstance(verdict, Exception):
+            raise verdict
+        return verdict
+
+    answered = Answer(status="answered", parts=[Part(period="2024-01", text="Gunakan TER.", clauses=[article])])
+    monkeypatch.setattr(run, "require_calibrated", lambda: None)
+    monkeypatch.setattr(run, "live_judge", lambda: object())
+    monkeypatch.setattr(run, "judge_answer", judge)
+    monkeypatch.setattr(run, "answer", lambda *args: answered)
+    monkeypatch.setattr(run, "search_index", lambda *args: [article])
+    monkeypatch.setattr(sys, "argv", ["evals.run", "judge-gagal", "--judge", "--questions", "dev.yaml", "--reps", "2"])
+    run.main()
+    report = (tmp_path / "runs" / "judge-gagal.md").read_text()
+    assert "1 dari 2 lulus, 1 perlu dinilai" in report
+    assert "Judge gagal: GALAT JudgeError: tidak sah" in report
+    assert "- [ ] benar dan didukung kutipan" in report and "Sesuai rujukan." in report
+    assert "| Galat pencarian atau judge | 1 | 0 |" in report

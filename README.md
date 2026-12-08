@@ -84,7 +84,7 @@ Answer costs exclude embeddings and judging. The judge graded 69 RAG answers and
 
 ### Do 64 articles need RAG?
 
-On 20 held-out payroll questions, giving the model every article in force produced nine more correct, supported answers across 60 attempts. RAG cost less and responded faster. Both arms fell short of the 90% accuracy target. The question set was fixed before retrieval tuning. Each arm answered it three times with the same answer model, date filter and calibrated judge. [Held-out questions and references](evals/holdout_questions.yaml) · [RAG report](evals/runs/uji-rag.md) · [Full-context report](evals/runs/uji-context.md)
+On 20 held-out payroll questions, giving the model every article in force produced nine more correct, supported answers across 60 attempts. RAG cost less and responded faster. Both arms fell short of the 90% accuracy target. The question set was fixed before retrieval tuning, and a person checked its reference answers. Each arm answered it three times with the same answer model, date filter and calibrated judge. [Held-out questions and references](evals/holdout_questions.yaml) · [RAG report](evals/runs/uji-rag.md) · [Full-context report](evals/runs/uji-context.md)
 
 | Held-out measure | Original-question RAG | Full context |
 | --- | ---: | ---: |
@@ -101,7 +101,7 @@ For this corpus, full context gave the highest measured accuracy at about 74% hi
 
 ### Judge calibration
 
-A human reviewer graded 20 archived answers in a shuffled form with the original grades hidden. The reviewer accepted 12 and rejected 8. On one pass over these 20 answers, the OpenRouter judge (`qwen/qwen3.8-flash`) agreed on 18 (90%), meeting the 18/20 threshold on the first rubric. It accepted two answers the reviewer rejected for missing steps in the 2023 calculation. The calibration cost $0.02764 in total. [Human labels](evals/labels.csv) · [Calibration report](evals/runs/judge-1.md)
+A human reviewer graded 20 archived answers in a shuffled form with the original grades hidden. The reviewer accepted 12 and rejected 8. On one pass over these 20 answers, the OpenRouter judge (`qwen/qwen3.8-flash`) agreed on 18 (90%), meeting the 18/20 threshold on the first rubric. It accepted two answers the reviewer rejected for missing steps in the 2023 calculation. Both disagreements went in the lenient direction, so the judged accuracy figures may be slightly too high. The calibration cost $0.02764 in total. [Human labels](evals/labels.csv) · [Calibration report](evals/runs/judge-1.md)
 
 ### Retrieval experiments
 

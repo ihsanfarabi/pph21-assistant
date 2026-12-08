@@ -190,18 +190,31 @@ def test_holdout_guard_recognizes_file_identity(tmp_path, monkeypatch, alias_nam
     assert load_questions([alias_name], holdout=True) == [RULE]
 
 
-def test_failed_retrieval_leaves_the_report_name_available_for_retry(datasets, monkeypatch):
-    def unavailable(*args):
-        raise ConnectionError("offline")
+def test_failed_retrieval_is_recorded_and_later_questions_still_run(datasets, monkeypatch):
+    calls = []
 
-    monkeypatch.setattr(run, "search_index", unavailable)
-    args = ["retry", "--questions", "rules.yaml", "--retrieval-only"]
-    with pytest.raises(ConnectionError, match="offline"):
-        call_cli(monkeypatch, *args)
-    assert not (datasets / "retry.md").exists()
+    def flaky(*args):
+        calls.append(args)
+        if len(calls) == 1:
+            raise ConnectionError("offline")
+        return [ARTICLE]
+
+    monkeypatch.setattr(run, "search_index", flaky)
+    call_cli(monkeypatch, "flaky", "--questions", "rules.yaml", "--retrieval-only", "--reps", "2")
+    report = (datasets / "flaky.md").read_text()
+    assert len(calls) == 2
+    assert "1 dari 2 (50%)" in report
+    assert "**Pencarian gagal:** GALAT ConnectionError: offline" in report
+    assert "| Galat pencarian atau judge | 1 | 0 |" in report
+
+
+def test_rule_only_runs_omit_empty_calculation_and_clarify_rows(datasets, monkeypatch):
     monkeypatch.setattr(run, "search_index", lambda *args: [ARTICLE])
-    call_cli(monkeypatch, *args)
-    assert "1 dari 1 (100%)" in (datasets / "retry.md").read_text()
+    monkeypatch.setattr(run, "answer", lambda *args: Answer(status="answered"))
+    call_cli(monkeypatch, "aturan", "--questions", "rules.yaml")
+    report = (datasets / "aturan.md").read_text()
+    assert "Hitungan benar" not in report and "Bertanya balik" not in report
+    assert "Galat" not in report
 
 
 def test_another_run_can_publish_first_without_losing_its_report(datasets, monkeypatch):

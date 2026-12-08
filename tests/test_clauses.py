@@ -60,3 +60,11 @@ def test_chunks_keep_all_text():
         chunks = split_ayat(c)
         assert all(chunk.startswith(prefix) for chunk in chunks)
         assert "".join(chunk.removeprefix(prefix) for chunk in chunks) == c.text
+
+
+def test_lettered_paragraphs_stay_with_the_numbered_paragraph_before_them():
+    """Known limit: only numeric markers such as (2) start a chunk, so (2a) joins chunk (2)."""
+    chunks = split_ayat(clause("uu-7-2021/17"))
+    lettered = [chunk for chunk in chunks if "\n(2a) " in chunk]
+    assert len(lettered) == 1
+    assert lettered[0].startswith("Pasal 17\n(2) ")
