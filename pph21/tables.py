@@ -1,6 +1,7 @@
 """Rate tables for an Indonesian resident employee with an NPWP."""
 
 import json
+import re
 from pathlib import Path
 
 # PP 58/2023, Pasal 2 and Lampiran A–C.
@@ -26,6 +27,14 @@ def category(status: str) -> str:
         return _CATEGORIES[status]
     except KeyError:
         raise ValueError(f"Status PTKP tidak dikenal: {status!r}") from None
+
+
+def ptkp_status(status: str) -> str:
+    """Status with dependants capped at three, the most PMK 101/2016 Pasal 1 allows per family."""
+    match = re.fullmatch(r"(TK|K)/(\d+)", status)
+    if match is None:
+        raise ValueError("Status PTKP tidak sah. Tulis TK atau K diikuti jumlah tanggungan, misalnya TK/0 atau K/2.")
+    return f"{match[1]}/{min(int(match[2]), 3)}"
 
 
 def ptkp(status: str) -> int:

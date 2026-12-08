@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 
 from .calculator import Step, monthly_tax
 from .clauses import Clause, valid_clauses
-from .tables import ptkp
+from .tables import ptkp, ptkp_status
 
 logger = logging.getLogger(__name__)
 
@@ -242,6 +242,7 @@ def _answer(question: str, query: Query, model: Model, search: Search, today: da
     if not query.in_scope:
         return Answer(status="not_found", message="Pertanyaan ini di luar cakupan PPh 21 pegawai tetap.")
     periods = {}
+    capped = {}  # Period to the status as asked, when it named more than three dependants.
     for case in query.cases:
         if case.year is None or case.month is None:
             continue
@@ -251,6 +252,14 @@ def _answer(question: str, query: Query, model: Model, search: Search, today: da
             return Answer(status="not_found", message="Masa pajak tidak valid.")
         if not date(2022, 1, 1) <= period <= today:
             return Answer(status="not_found", message="Masa pajak harus antara Januari 2022 dan bulan ini.")
+        if case.status is not None:
+            try:
+                status = ptkp_status(case.status)
+            except ValueError as error:
+                return Answer(status="not_found", message=str(error))
+            if status != case.status:
+                capped[period] = case.status
+                case = case.model_copy(update={"status": status})
         if period in periods and periods[period] != case:
             return Answer(status="clarify", message="Satu pertanyaan hanya bisa memuat satu data pegawai per bulan. Tanyakan satu per satu.")
         periods[period] = case
@@ -264,6 +273,10 @@ def _answer(question: str, query: Query, model: Model, search: Search, today: da
     for period, case in periods.items():
         label = period.strftime("%Y-%m")
         facts[label] = []
+        if period in capped:
+            note = f"Tanggungan untuk PTKP paling banyak 3 orang, jadi {capped[period]} dihitung {case.status}."
+            parts.append(Part(period=label, text=note, clauses=["pmk-101-2016/1"]))
+            facts[label].append(f"{label}: {note}")
         try:
             if query.needs_amount:
                 part = _withholding(case, period, label)
