@@ -26,7 +26,7 @@ flowchart LR
 - **Articles are filtered by date before the search.** Each article has a start date, and ends when its replacement starts.
 - **Every sentence needs a source.** Python removes a sentence if its article was not found, was not in force, or does not contain the amount it mentions.
 
-It is built with Python 3.14 and FastAPI. The model is `gpt-5.4-mini` on Azure OpenAI, called through the Responses API with structured output. Azure AI Search combines keyword search with `text-embedding-3-small` vectors. The evaluation runner also supports paragraph search, model-generated queries, model reranking, and a comparison that supplies every article in force to the answer model. The page is plain HTML and JavaScript.
+**Stack.** Python 3.14 and FastAPI serve the HTML and JavaScript app. Azure AI Search combines keyword search with `text-embedding-3-small` vectors. Azure OpenAI runs `gpt-5.4-mini` through the Responses API with structured output. The evaluation runner tests paragraph search, query rewriting, model reranking, and full context. An OpenRouter judge calibrated against human labels grades the rule answers.
 
 ## Why the date filter matters
 
@@ -66,20 +66,38 @@ Both sets now count as development data. The zakat fix used one of the 10 follow
 
 [Questions and reference answers](evals/questions.yaml) · [Follow-up development questions](evals/new_questions.yaml) · [Full report](evals/runs/akhir-tahap-2.md)
 
-### Current development results
+### Development results
 
-The app ran three times on each of the 40 development questions. The table counts each response. The same question can contribute up to three passes or failures. [Development RAG report](evals/runs/dev-rag.md)
+Each arm answered the same 40 questions three times. Of those questions, 24 ask about tax rules, nine require an exact calculation, and seven require clarification or a refusal. Each response counts once. [RAG report](evals/runs/dev-rag.md) · [Full-context report](evals/runs/dev-context.md)
 
-| Measure | Original-question RAG | Target |
+| Measure | Original-question RAG | Full context | Target |
+| --- | ---: | ---: | ---: |
+| Correct and supported rule answers | 59/72 (81.9%) | 60/72 (83.3%) | ≥ 90% |
+| All required articles in the top five | 60/72 (83.3%) | N/A | ≥ 90% for RAG |
+| Deductions correct to the rupiah | 27/27 | 27/27 | 100% |
+| Correctly asks for details or declines | 21/21 | 21/21 | 100% |
+| Mean answer cost per question | $0.006831 | $0.013777 | Recorded |
+| Answer latency, p95 | 11.4 s | 14.8 s | Recorded |
+| Total judge cost | $0.110857 | $0.092621 | Recorded |
+
+Answer costs exclude embeddings and judging. The judge graded 69 RAG answers and 65 full-context answers. The runner scored the rest automatically. On all three attempts at `baru-04`, RAG asked for a date that the question already supplied. Full context passed one more rule answer than RAG at about twice the mean answer cost. Under the selection rule, this qualified both arms for the held-out comparison.
+
+### Do 64 articles need RAG?
+
+On 20 held-out payroll questions, giving the model every article in force produced nine more correct, supported answers across 60 attempts. RAG cost less and responded faster. Both arms fell short of the 90% accuracy target. The question set was fixed before retrieval tuning. Each arm answered it three times with the same answer model, date filter and calibrated judge. [Held-out questions and references](evals/holdout_questions.yaml) · [RAG report](evals/runs/uji-rag.md) · [Full-context report](evals/runs/uji-context.md)
+
+| Held-out measure | Original-question RAG | Full context |
 | --- | ---: | ---: |
-| Correct and supported rule answers | 59/72 (81.9%) | ≥ 90% |
-| All required articles in the top five | 60/72 (83.3%) | ≥ 90% |
-| Deductions correct to the rupiah | 27/27 | 100% |
-| Correctly asks for details or declines | 21/21 | 100% |
-| Mean answer cost per question, excluding embeddings | $0.006831 | Recorded |
-| Answer latency, p95 | 11.4 s | Recorded |
+| Questions × repetitions | 20 × 3 | 20 × 3 |
+| Correct and supported rule answers | 36/60 (60%) | 45/60 (75%) |
+| All required articles in the top five | 45/60 (75%) | N/A |
+| Mean answer cost per question, excluding embeddings and judging | $0.008969 | $0.015587 |
+| Answer latency, p95 | 13.0 s | 15.0 s |
+| Total judge cost | $0.048126 | $0.048442 |
 
-The judge graded 69 rule answers for $0.110857 in total. On all three attempts at `baru-04`, the app asked for clarification. The evaluator counted these as failures on a question that had enough information to answer.
+For the shop owner asking about two employees, RAG treated both salaries alike in all three attempts. Full context distinguished the household employee from the shop employee twice. It asked for the date on the third attempt. Four other questions accounted for 12 of the 15 full-context failures. Both arms asked for information already supplied or rejected the question on all three repetitions of each. One separate RAG failure was an Azure authentication service connection error and is included in the 36/60 score. [Shop question with RAG](evals/runs/uji-rag.md#uji-09-ulangan-1) · [Shop question with full context](evals/runs/uji-context.md#uji-09-ulangan-1) · [Azure failure](evals/runs/uji-rag.md#uji-01-ulangan-2)
+
+For this corpus, full context gave the highest measured accuracy at about 74% higher answer cost and two additional seconds at p95. The app uses RAG. The held-out run measures the two fixed configurations and includes only rule questions. The calculation and clarification checks appear in the development results above.
 
 ### Judge calibration
 
@@ -103,8 +121,8 @@ The app keeps the original-question search. Reranking found more required articl
 - The paragraph-index experiment splits on numeric markers at the start of a line. In Article 17 of UU 7/2021, paragraphs (2a) through (2e) stay in the chunk for paragraph (2). [Source text](pph21/data/text/uu-7-2021.md)
 - It covers permanent employees with the same salary all year, from January 2022. It does not cover bonuses, holiday allowance (THR), civil servants, or tax filing.
 - In the original-question baseline above, search missed at least one required article on 4 of the 24 development questions. Python supplies additional articles for facts it derives independently.
-- Answers can leave out a step or condition. This caused 3 of the 4 wrong rule answers.
-- It sometimes asks for a month that is already in the question.
+- RAG missed the distinction between a shop employee and someone employed only to run the owner’s household in all three answers to the same held-out question. [Question and graded answers](evals/runs/uji-rag.md#uji-09-ulangan-1)
+- RAG asked for the month on all three attempts at a question that explicitly said January 2024. It also rejected a question about four dependants with the input error `K/4` on all three attempts. [January question](evals/runs/uji-rag.md#uji-12-ulangan-1) · [Dependant question](evals/runs/uji-rag.md#uji-14-ulangan-1)
 - The model occasionally inserts a word from another language.
 
 ## How the demo ran on Azure
