@@ -33,8 +33,9 @@ _EMBEDDING = "text-embedding-3-small"
 _PARSE = """\
 Ubah pertanyaan staf payroll tentang PPh 21 menjadi data terstruktur. Hari ini {today}.
 
-- Buat satu case untuk setiap masa pajak yang ditanyakan. Bulan yang hanya menjadi latar belakang, seperti bulan \
-pegawai menikah, bukan masa pajak yang ditanyakan.
+- Buat satu case untuk setiap masa pajak yang ditanyakan. Bulan dan tahun yang membuka pertanyaan, seperti \
+"Pada Maret 2025, …", adalah masa pajak yang ditanyakan, kecuali pertanyaan menyebut masa pajak lain. Bulan \
+peristiwa pegawai yang hanya menjadi latar belakang, seperti bulan pegawai menikah, bukan masa pajak yang ditanyakan.
 - Isi year dan month hanya jika disebut atau jelas dari kata seperti "bulan ini". Selain itu isi null.
 - gross dan pension adalah rupiah per bulan. Isi pension 0 hanya jika pengguna menyatakan tidak ada iuran. \
 Jika tidak disebut, isi null.
