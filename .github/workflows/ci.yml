@@ -16,3 +16,14 @@ jobs:
           version: latest-known
       - run: uv run --locked ruff check .
       - run: uv run --locked pytest -q
+
+  docker:
+    name: Docker image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: docker build -t pph21-assistant .
+      - name: Start the image and load the question page
+        run: |
+          docker run -d --name app -p 8000:8000 pph21-assistant
+          curl --fail --silent --show-error --retry 15 --retry-all-errors --retry-delay 1 http://localhost:8000/ > /dev/null
