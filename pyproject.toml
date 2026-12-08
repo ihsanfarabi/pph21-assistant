@@ -1,6 +1,7 @@
 [project]
 name = "pph21-assistant"
 version = "0.1.0"
+description = "Indonesian payroll tax answers with the rules in force on the date asked"
 requires-python = ">=3.14"
 dependencies = [
     "azure-identity>=1.27.1",
@@ -14,7 +15,14 @@ dependencies = [
 ]
 
 [dependency-groups]
-dev = ["pytest>=9"]
+dev = ["pytest>=9", "ruff>=0.17.6"]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+select = ["F", "I"]
