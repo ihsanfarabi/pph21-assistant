@@ -102,3 +102,26 @@ def test_rerank_returns_ranked_ids_and_counts_tokens(monkeypatch):
     model = azure.AzureModel()
     assert model.rerank("Pertanyaan", candidates) == ids
     assert (model.input_tokens, model.output_tokens) == (300, 100)
+
+
+def test_parse_reads_an_opening_month_as_the_tax_period(monkeypatch):
+    model = azure.AzureModel()
+    seen = []
+
+    def ask(instructions, question, schema, effort):
+        seen.append(instructions)
+        return schema(in_scope=True, needs_amount=False, needs_rules=True, cases=[])
+
+    monkeypatch.setattr(model, "_ask", ask)
+    model.parse("Pada Agustus 2025, pasal mana yang mengatur saat PPh 21 atas gaji terutang?", date(2026, 12, 4))
+    assert "membuka pertanyaan" in seen[0] and "bulan pegawai menikah" in seen[0]
+
+
+@pytest.mark.skipif("AZURE_OPENAI_ENDPOINT" not in os.environ, reason="Azure belum diatur")
+@pytest.mark.parametrize("question, periods", [
+    ("Pada Agustus 2025, pasal mana yang mengatur saat PPh 21 atas gaji terutang?", [(2025, 8)]),
+    ("Pegawai kami menikah pada Mei 2024. Untuk masa pajak Oktober 2024, status PTKP mana yang dipakai?", [(2024, 10)]),
+])
+def test_parse_finds_the_tax_period_with_azure(question, periods):
+    query = azure.AzureModel().parse(question, date(2026, 12, 4))
+    assert [(c.year, c.month) for c in query.cases] == periods
