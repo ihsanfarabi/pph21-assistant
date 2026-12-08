@@ -43,6 +43,17 @@ def test_main_example():
     assert "Rp226.250" in result.parts[0].text
 
 
+def test_search_receives_the_question_first():
+    seen = []
+
+    def search(texts, period):
+        seen.append(texts)
+        return valid_clauses(period)
+
+    answer("Pertanyaan", FakeModel(rules(case())), search, TODAY)
+    assert seen == [["Pertanyaan"]]
+
+
 def test_negative_amount_is_a_refund():
     part = ask(amounts(case(2024, 12, 17_000_000, 0))).parts[0]
     assert part.amount == -35_000
@@ -67,7 +78,7 @@ def test_missing_information_is_asked(query, word):
     Query(in_scope=False, needs_amount=True, needs_rules=False, cases=[]),
     rules(case(2021, 12)),
     rules(case(2027, 1)),
-    amounts(case(status="K/4")),
+    amounts(case(status="X/1")),
     amounts(case(2024, 12, withheld=150_000)),
 ])
 def test_unsupported_question_gets_no_answer(query):
@@ -268,3 +279,40 @@ def test_answer_reports_what_was_read_from_the_question():
 def test_out_of_scope_answer_reports_nothing_read():
     result = ask(Query(in_scope=False, needs_amount=False, needs_rules=False, cases=[case()]))
     assert result.cases == [] and result.missing == []
+
+
+def test_at_most_three_search_queries_follow_the_question():
+    query = rules(case()).model_copy(update={"search_queries": ["a", "b", "c", "d"]})
+    seen = []
+
+    def search(texts, period):
+        seen.append(texts)
+        return valid_clauses(period)
+
+    answer("Pertanyaan", FakeModel(query), search, TODAY)
+    assert seen == [["Pertanyaan", "a", "b", "c"]]
+
+
+def test_more_than_three_dependants_are_counted_as_three():
+    capped = ask(amounts(case(2024, 9, 12_000_000, status="K/4")))
+    assert [p.amount for p in capped.parts if p.amount is not None] == [
+        p.amount for p in ask(amounts(case(2024, 9, 12_000_000, status="K/3"))).parts
+    ]
+    note = capped.parts[0]
+    assert note.amount is None and "paling banyak 3" in note.text and "K/3" in note.text
+    assert note.clauses == ["pmk-101-2016/1"]
+
+
+def test_ptkp_rule_answer_uses_three_dependants():
+    model = FakeModel(rules(case(2023, 7, status="TK/5")))
+    result = answer("PTKP pegawai lajang dengan lima tanggungan?", model, lambda *_: [], TODAY)
+    assert any("PTKP TK/3 setahun Rp67.500.000" in fact for fact in model.facts)
+    assert any("paling banyak 3" in fact for fact in model.facts)
+    assert any("paling banyak 3" in part.text for part in result.parts)
+
+
+@pytest.mark.parametrize("query", [amounts(case(status="K/x")), rules(case(status="kawin"))])
+def test_invalid_status_is_rejected_in_plain_words(query):
+    result = ask(query)
+    assert result.status == "not_found" and not result.parts
+    assert "TK/0" in result.message and "'" not in result.message

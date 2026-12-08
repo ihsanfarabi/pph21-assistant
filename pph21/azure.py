@@ -4,6 +4,7 @@ import os
 import re
 from datetime import date
 from functools import cache
+from itertools import batched
 
 from azure.identity import DefaultAzureCredential, get_bearer_token_provider
 from azure.search.documents import SearchClient
@@ -12,6 +13,7 @@ from azure.search.documents.indexes.models import (
     HnswAlgorithmConfiguration,
     SearchField,
     SearchIndex,
+    SimpleField,
     VectorSearch,
     VectorSearchProfile,
 )
@@ -20,18 +22,20 @@ from openai import OpenAI, OpenAIError
 from opentelemetry import trace
 from pydantic import BaseModel
 
-from .answer import Draft, Query
-from .clauses import Clause, load_clauses
+from .answer import Draft, PayrollQuery, Query
+from .clauses import Clause, load_clauses, split_ayat
 
 _tracer = trace.get_tracer(__name__)
 _INDEX = "pasal"
+_MANAGED_INDEXES = (_INDEX, "ayat")
 _EMBEDDING = "text-embedding-3-small"
 
 _PARSE = """\
 Ubah pertanyaan staf payroll tentang PPh 21 menjadi data terstruktur. Hari ini {today}.
 
-- Buat satu case untuk setiap masa pajak yang ditanyakan. Bulan yang hanya menjadi latar belakang, seperti bulan \
-pegawai menikah, bukan masa pajak yang ditanyakan.
+- Buat satu case untuk setiap masa pajak yang ditanyakan. Bulan dan tahun yang membuka pertanyaan, seperti \
+"Pada Maret 2025, …", adalah masa pajak yang ditanyakan, kecuali pertanyaan menyebut masa pajak lain. Bulan \
+peristiwa pegawai yang hanya menjadi latar belakang, seperti bulan pegawai menikah, bukan masa pajak yang ditanyakan.
 - Isi year dan month hanya jika disebut atau jelas dari kata seperti "bulan ini". Selain itu isi null.
 - gross dan pension adalah rupiah per bulan. Isi pension 0 hanya jika pengguna menyatakan tidak ada iuran. \
 Jika tidak disebut, isi null.
@@ -45,6 +49,8 @@ pemerintah, bonus, THR, PNS, pensiunan, pegawai tidak tetap, serta pegawai yang 
 Jika tidak satu pun disebut, anggap pegawai tetap yang bekerja setahun penuh dan isi in_scope benar.
 - Jangan menghitung atau menebak angka.
 """
+
+_REWRITE = '- search_queries: 1–3 frasa pendek istilah pajak untuk mencari pasal, misalnya "PTKP status kawin tanggungan". Kosongkan jika in_scope salah.'
 
 _WRITE = """\
 Jawab pertanyaan staf payroll tentang PPh 21 hanya dari pasal dan fakta yang diberikan.
@@ -76,9 +82,9 @@ def openai_client() -> OpenAI:
 
 
 @cache
-def search_client() -> SearchClient:
+def search_client(index: str = _INDEX) -> SearchClient:
     # Both timeouts default to 300 seconds, far longer than anyone waits for an answer.
-    return SearchClient(os.environ["AZURE_SEARCH_ENDPOINT"], _INDEX, _credential(), connection_timeout=5, read_timeout=10)
+    return SearchClient(os.environ["AZURE_SEARCH_ENDPOINT"], index, _credential(), connection_timeout=5, read_timeout=10)
 
 
 def _embed(texts: list[str]) -> list[list[float]]:
@@ -100,22 +106,46 @@ def period_filter(period: date) -> str:
     return f"valid_from le {start} and (valid_to eq null or valid_to gt {start})"
 
 
-def search(text: str, period: date | None) -> list[Clause]:
-    """Return the five best articles. Without a period, include superseded ones."""
+def search_index(text: str, period: date | None, index: str = _INDEX, top: int = 5) -> list[str]:
+    """Return article IDs in search order. Without a period, include superseded articles."""
     with _tracer.start_as_current_span("search articles") as span:
-        found = search_client().search(
+        found = search_client(index).search(
             text,
-            vector_queries=[VectorizedQuery(vector=_embed([text])[0], k_nearest_neighbors=50, fields="vector")],
+            vector_queries=[VectorizedQuery(vector=_embed([text])[0], k_nearest_neighbors=max(50, top), fields="vector")],
             filter=period_filter(period) if period else None,
-            select=["id"],
-            top=5,
+            select=["article" if index == "ayat" else "id"],
+            top=top,
         )
-        clauses = [_clauses_by_key()[doc["id"]] for doc in found]
-        span.set_attributes({"period": str(period), "articles": [clause.id for clause in clauses]})
-        return clauses
+        if index == "ayat":
+            ids = [doc["article"] for doc in found]
+        else:
+            clauses = _clauses_by_key()
+            ids = [clauses[doc["id"]].id for doc in found]
+        span.set_attributes({"period": str(period), "articles": ids})
+        return ids
 
 
-def build_index() -> None:
+def _remove_obsolete_documents(client: SearchClient, index: str, current_ids: set[str]) -> None:
+    # Finish reading every page before deleting keys. Deletion changes page offsets.
+    stale = []
+    offset = 0
+    page_size = 1000
+    while True:
+        page = list(client.search("*", select=["id"], order_by=["id asc"], top=page_size, skip=offset))
+        stale.extend({"id": doc["id"]} for doc in page if doc["id"] not in current_ids)
+        if len(page) < page_size:
+            break
+        offset += len(page)
+
+    for batch in batched(stale, page_size):
+        failed = [result.key for result in client.delete_documents(list(batch)) if not result.succeeded]
+        if failed:
+            raise RuntimeError(f"Dokumen gagal dihapus dari {index}: {', '.join(failed)}")
+
+
+def _build_index(index: str, clauses: list[Clause]) -> None:
+    if index not in _MANAGED_INDEXES:
+        raise ValueError(f"Indeks tidak dikelola: {index}")
     fields = [
         SearchField(name="id", type="Edm.String", key=True),
         SearchField(name="text", type="Edm.String", searchable=True, analyzer_name="id.microsoft"),
@@ -124,32 +154,59 @@ def build_index() -> None:
         SearchField(name="valid_from", type="Edm.DateTimeOffset", filterable=True),
         SearchField(name="valid_to", type="Edm.DateTimeOffset", filterable=True),
     ]
+    if index == "ayat":
+        fields.append(SimpleField(name="article", type="Edm.String"))
     vector_search = VectorSearch(
         algorithms=[HnswAlgorithmConfiguration(name="hnsw")],
         profiles=[VectorSearchProfile(name="default", algorithm_configuration_name="hnsw")],
     )
     SearchIndexClient(os.environ["AZURE_SEARCH_ENDPOINT"], _credential()).create_or_update_index(
-        SearchIndex(name=_INDEX, fields=fields, vector_search=vector_search)
+        SearchIndex(name=index, fields=fields, vector_search=vector_search)
     )
-    clauses = load_clauses()
-    documents = [
-        {
-            "id": _key(clause.id),
-            "text": clause.text,
-            "vector": vector,
-            "valid_from": f"{clause.valid_from.isoformat()}T00:00:00Z",
-            "valid_to": f"{clause.valid_to.isoformat()}T00:00:00Z" if clause.valid_to else None,
-        }
-        for clause, vector in zip(clauses, _embed([clause.text for clause in clauses]), strict=True)
-    ]
-    failed = [result.key for result in search_client().upload_documents(documents) if not result.succeeded]
+    documents = []
+    for clause in clauses:
+        key = _key(clause.id)
+        chunks = split_ayat(clause) if index == "ayat" else [clause.text]
+        for n, chunk in enumerate(chunks, 1):
+            doc = {
+                "id": key,
+                "text": chunk,
+                "valid_from": f"{clause.valid_from.isoformat()}T00:00:00Z",
+                "valid_to": f"{clause.valid_to.isoformat()}T00:00:00Z" if clause.valid_to else None,
+            }
+            if index == "ayat":
+                doc.update(id=f"{key}-{n}", article=clause.id)
+            documents.append(doc)
+
+    vectors = _embed([doc["text"] for doc in documents])
+    for doc, vector in zip(documents, vectors, strict=True):
+        doc["vector"] = vector
+    client = search_client(index)
+    failed = [result.key for result in client.upload_documents(documents) if not result.succeeded]
     if failed:
-        raise RuntimeError(f"Pasal gagal diindeks: {', '.join(failed)}")
-    print(f"{len(documents)} pasal diindeks.")
+        raise RuntimeError(f"Dokumen gagal diindeks di {index}: {', '.join(failed)}")
+    _remove_obsolete_documents(client, index, {doc["id"] for doc in documents})
+    print(f"{len(documents)} {index} diindeks.")
+
+
+def build_index() -> None:
+    clauses = load_clauses()
+    for index in _MANAGED_INDEXES:
+        _build_index(index, clauses)
+
+
+_RERANK = """Pilih paling banyak lima pasal yang diperlukan untuk menjawab pertanyaan staf payroll.
+Utamakan pasal yang langsung menetapkan aturan, syarat, atau langkah yang ditanyakan.
+Urutkan ID dari yang paling diperlukan. Salin hanya ID kandidat yang diberikan dan sebutkan setiap ID satu kali."""
+
+
+class Ranking(BaseModel):
+    ids: list[str]
 
 
 class AzureModel:
-    def __init__(self) -> None:
+    def __init__(self, *, rewrite: bool = False) -> None:
+        self.rewrite = rewrite
         self.input_tokens = 0
         self.output_tokens = 0
 
@@ -171,7 +228,16 @@ class AzureModel:
         return response.output_parsed
 
     def parse(self, question: str, today: date) -> Query:
-        return self._ask(_PARSE.format(today=today.isoformat()), question, Query, "low")
+        instructions = _PARSE.format(today=today.isoformat())
+        if self.rewrite:
+            return self._ask(instructions + _REWRITE, question, Query, "low")
+        parsed = self._ask(instructions, question, PayrollQuery, "low")
+        return Query(**parsed.model_dump())
+
+    def rerank(self, question: str, candidates: list[Clause]) -> list[str]:
+        articles = "\n\n".join(f"[{clause.id}]\n{clause.text}" for clause in candidates)
+        content = f"Pertanyaan: {question}\n\nPasal kandidat:\n{articles}"
+        return self._ask(_RERANK, content, Ranking, "low").ids
 
     def write(self, question: str, hits: dict[str, list[Clause]], facts: list[str]) -> Draft:
         sections = [f"Pertanyaan: {question}", "Fakta:\n" + "\n".join(facts or ["-"])]

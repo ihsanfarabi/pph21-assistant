@@ -9,9 +9,13 @@ from microsoft.opentelemetry import use_microsoft_opentelemetry
 if os.environ.get("APPLICATIONINSIGHTS_CONNECTION_STRING"):
     use_microsoft_opentelemetry(enable_azure_monitor=True)
 
+from . import azure  # noqa: E402
 from .answer import answer  # noqa: E402
 from .api import create_app  # noqa: E402
-from .azure import AzureModel, search  # noqa: E402
+from .retrieval import Retriever  # noqa: E402
 
-_model = AzureModel()
+# No development variant improved recall within the three-second p95 allowance.
+RETRIEVAL: frozenset[str] = frozenset()
+_model = azure.AzureModel(rewrite="rewrite" in RETRIEVAL)
+search = Retriever(azure.search_index, RETRIEVAL, _model.rerank if "rerank" in RETRIEVAL else None)
 app = create_app(lambda question: answer(question, _model, search, date.today()))

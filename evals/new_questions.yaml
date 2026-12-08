@@ -1,5 +1,4 @@
-# Soal ini ditulis setelah aplikasi disetel dengan questions.yaml.
-# Jangan menyetel aplikasi dengan soal ini. Setelah dipakai menyetel, buat soal baru lagi.
+# Sejak perbaikan zakat (baru-02), soal ini menjadi soal pengembangan. Soal uji ada di holdout_questions.yaml.
 
 - id: baru-01
   kind: rule
